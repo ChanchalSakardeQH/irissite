@@ -1,0 +1,936 @@
+{
+ "statement": "Flat owners as on the buildings’ name boards (November 2026)",
+ "periodFrom": "",
+ "periodTo": "2026-11-30",
+ "lastUpdated": "2026-11-28",
+ "blocks": [
+  {
+   "id": "BELLIS",
+   "name": "Bellis"
+  },
+  {
+   "id": "SALVIA",
+   "name": "Salvia"
+  },
+  {
+   "id": "YUCCA",
+   "name": "Yucca"
+  }
+ ],
+ "units": [
+  {
+   "id": "BELLIS-101",
+   "unit": "Bellis 101",
+   "block": "BELLIS",
+   "floor": 1,
+   "name": "Rahul & Pooja Puri",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-102",
+   "unit": "Bellis 102",
+   "block": "BELLIS",
+   "floor": 1,
+   "name": "Jivan Zende",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-103",
+   "unit": "Bellis 103",
+   "block": "BELLIS",
+   "floor": 1,
+   "name": "Nandita Neerad Vakil",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-104",
+   "unit": "Bellis 104",
+   "block": "BELLIS",
+   "floor": 1,
+   "name": "Ravindra & Sharmila Hanchate",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-201",
+   "unit": "Bellis 201",
+   "block": "BELLIS",
+   "floor": 2,
+   "name": "Shrikanth Vishwanath",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-202",
+   "unit": "Bellis 202",
+   "block": "BELLIS",
+   "floor": 2,
+   "name": "Zakeer Shaikh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-203",
+   "unit": "Bellis 203",
+   "block": "BELLIS",
+   "floor": 2,
+   "name": "",
+   "type": "Residential Flat",
+   "verify": true
+  },
+  {
+   "id": "BELLIS-204",
+   "unit": "Bellis 204",
+   "block": "BELLIS",
+   "floor": 2,
+   "name": "Sujata Kumar Alhat",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-301",
+   "unit": "Bellis 301",
+   "block": "BELLIS",
+   "floor": 3,
+   "name": "Santosh Yelapure",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-302",
+   "unit": "Bellis 302",
+   "block": "BELLIS",
+   "floor": 3,
+   "name": "Sridhar Javali",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-303",
+   "unit": "Bellis 303",
+   "block": "BELLIS",
+   "floor": 3,
+   "name": "Ankur Agarwal",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-304",
+   "unit": "Bellis 304",
+   "block": "BELLIS",
+   "floor": 3,
+   "name": "Lalita Manohar Shende",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-401",
+   "unit": "Bellis 401",
+   "block": "BELLIS",
+   "floor": 4,
+   "name": "Kalpesh & Pooja Choudhari",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-402",
+   "unit": "Bellis 402",
+   "block": "BELLIS",
+   "floor": 4,
+   "name": "Manoj Mathur",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-403",
+   "unit": "Bellis 403",
+   "block": "BELLIS",
+   "floor": 4,
+   "name": "Tofik & Nasreen Shaikh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-404",
+   "unit": "Bellis 404",
+   "block": "BELLIS",
+   "floor": 4,
+   "name": "Reyna Mohamed Raffi",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-501",
+   "unit": "Bellis 501",
+   "block": "BELLIS",
+   "floor": 5,
+   "name": "Dattatrey Bajarang Shinde",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-502",
+   "unit": "Bellis 502",
+   "block": "BELLIS",
+   "floor": 5,
+   "name": "D. K. Mishra",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-503",
+   "unit": "Bellis 503",
+   "block": "BELLIS",
+   "floor": 5,
+   "name": "Ashok & Jaishree Iyer",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-504",
+   "unit": "Bellis 504",
+   "block": "BELLIS",
+   "floor": 5,
+   "name": "Satpal Singh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-601",
+   "unit": "Bellis 601",
+   "block": "BELLIS",
+   "floor": 6,
+   "name": "Neeta Patil",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-602",
+   "unit": "Bellis 602",
+   "block": "BELLIS",
+   "floor": 6,
+   "name": "Purnima & Deepak Arora",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-603",
+   "unit": "Bellis 603",
+   "block": "BELLIS",
+   "floor": 6,
+   "name": "Ronald Daniel Dsouza",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-604",
+   "unit": "Bellis 604",
+   "block": "BELLIS",
+   "floor": 6,
+   "name": "Kunaal & Devyani Chawathe",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-701",
+   "unit": "Bellis 701",
+   "block": "BELLIS",
+   "floor": 7,
+   "name": "Mrs. Faryaz Khan",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-702",
+   "unit": "Bellis 702",
+   "block": "BELLIS",
+   "floor": 7,
+   "name": "Mrs. Shruthi Gill",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-703",
+   "unit": "Bellis 703",
+   "block": "BELLIS",
+   "floor": 7,
+   "name": "Palki Aankit Praharaj",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "BELLIS-704",
+   "unit": "Bellis 704",
+   "block": "BELLIS",
+   "floor": 7,
+   "name": "Dinesh Shenoy",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-101",
+   "unit": "Salvia 101",
+   "block": "SALVIA",
+   "floor": 1,
+   "name": "Ashish & Harita Mistri",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-102",
+   "unit": "Salvia 102",
+   "block": "SALVIA",
+   "floor": 1,
+   "name": "Syed Faraz Jabbar",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-103",
+   "unit": "Salvia 103",
+   "block": "SALVIA",
+   "floor": 1,
+   "name": "Sudhanshu Kumar",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-104",
+   "unit": "Salvia 104",
+   "block": "SALVIA",
+   "floor": 1,
+   "name": "Nitin Nair",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-201",
+   "unit": "Salvia 201",
+   "block": "SALVIA",
+   "floor": 2,
+   "name": "Ashish Tiwari",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-202",
+   "unit": "Salvia 202",
+   "block": "SALVIA",
+   "floor": 2,
+   "name": "Parul & Ankush Sood",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-203",
+   "unit": "Salvia 203",
+   "block": "SALVIA",
+   "floor": 2,
+   "name": "Sajan Abraham",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-204",
+   "unit": "Salvia 204",
+   "block": "SALVIA",
+   "floor": 2,
+   "name": "Balakrishna Shetty",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-301",
+   "unit": "Salvia 301",
+   "block": "SALVIA",
+   "floor": 3,
+   "name": "Amir Malik",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-302",
+   "unit": "Salvia 302",
+   "block": "SALVIA",
+   "floor": 3,
+   "name": "P. U. Mary",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-303",
+   "unit": "Salvia 303",
+   "block": "SALVIA",
+   "floor": 3,
+   "name": "Antony Rebeiro",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-304",
+   "unit": "Salvia 304",
+   "block": "SALVIA",
+   "floor": 3,
+   "name": "Sushma Verma",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-401",
+   "unit": "Salvia 401",
+   "block": "SALVIA",
+   "floor": 4,
+   "name": "Balasubramanian Shanmugam",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-402",
+   "unit": "Salvia 402",
+   "block": "SALVIA",
+   "floor": 4,
+   "name": "Somnath Das & Srabani Das",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-403",
+   "unit": "Salvia 403",
+   "block": "SALVIA",
+   "floor": 4,
+   "name": "Sushil Kr. Singh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-404",
+   "unit": "Salvia 404",
+   "block": "SALVIA",
+   "floor": 4,
+   "name": "Najib Siddiqui",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-501",
+   "unit": "Salvia 501",
+   "block": "SALVIA",
+   "floor": 5,
+   "name": "Sanjeev Sah",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-502",
+   "unit": "Salvia 502",
+   "block": "SALVIA",
+   "floor": 5,
+   "name": "Sangita Puri",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-503",
+   "unit": "Salvia 503",
+   "block": "SALVIA",
+   "floor": 5,
+   "name": "Shantanu Limaye",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-504",
+   "unit": "Salvia 504",
+   "block": "SALVIA",
+   "floor": 5,
+   "name": "N. P. Mishra",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-601",
+   "unit": "Salvia 601",
+   "block": "SALVIA",
+   "floor": 6,
+   "name": "Bikramaditya & Alpana Guha",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-602",
+   "unit": "Salvia 602",
+   "block": "SALVIA",
+   "floor": 6,
+   "name": "Jaspal Singh & Pooja Patil",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-603",
+   "unit": "Salvia 603",
+   "block": "SALVIA",
+   "floor": 6,
+   "name": "Birendra Prasad Singh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-604",
+   "unit": "Salvia 604",
+   "block": "SALVIA",
+   "floor": 6,
+   "name": "Elvis Mooken",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-701",
+   "unit": "Salvia 701",
+   "block": "SALVIA",
+   "floor": 7,
+   "name": "Agyapal Singh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-702",
+   "unit": "Salvia 702",
+   "block": "SALVIA",
+   "floor": 7,
+   "name": "Braj Bhushan Mishra",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-703",
+   "unit": "Salvia 703",
+   "block": "SALVIA",
+   "floor": 7,
+   "name": "Benu Singh & Kirti Singh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-704",
+   "unit": "Salvia 704",
+   "block": "SALVIA",
+   "floor": 7,
+   "name": "Rishika Sunil Koloti",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-801",
+   "unit": "Salvia 801",
+   "block": "SALVIA",
+   "floor": 8,
+   "name": "Sachin Goutam",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-802",
+   "unit": "Salvia 802",
+   "block": "SALVIA",
+   "floor": 8,
+   "name": "Meena Ashok Kulkarni",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-803",
+   "unit": "Salvia 803",
+   "block": "SALVIA",
+   "floor": 8,
+   "name": "Narendra Kumar Tripathi",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-901",
+   "unit": "Salvia 901",
+   "block": "SALVIA",
+   "floor": 9,
+   "name": "Vikrant Vashishtha & Smriti Singh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-902",
+   "unit": "Salvia 902",
+   "block": "SALVIA",
+   "floor": 9,
+   "name": "Pradeep Yedekar",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-903",
+   "unit": "Salvia 903",
+   "block": "SALVIA",
+   "floor": 9,
+   "name": "Shreebhagwat Yadav",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-904",
+   "unit": "Salvia 904",
+   "block": "SALVIA",
+   "floor": 9,
+   "name": "Brajgopal & Maitrayee Dey",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-1001",
+   "unit": "Salvia 1001",
+   "block": "SALVIA",
+   "floor": 10,
+   "name": "Anisha Bairi",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-1002",
+   "unit": "Salvia 1002",
+   "block": "SALVIA",
+   "floor": 10,
+   "name": "Dr. Tushar D. Kshirsagar",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-1003",
+   "unit": "Salvia 1003",
+   "block": "SALVIA",
+   "floor": 10,
+   "name": "Praveen Bhardwaj",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-1004",
+   "unit": "Salvia 1004",
+   "block": "SALVIA",
+   "floor": 10,
+   "name": "Ankit Chauhan",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-1101",
+   "unit": "Salvia 1101",
+   "block": "SALVIA",
+   "floor": 11,
+   "name": "Bhaskar Tiwari",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-1102",
+   "unit": "Salvia 1102",
+   "block": "SALVIA",
+   "floor": 11,
+   "name": "Pooja Ray",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-1103",
+   "unit": "Salvia 1103",
+   "block": "SALVIA",
+   "floor": 11,
+   "name": "Ravikiran Bhade",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "SALVIA-1104",
+   "unit": "Salvia 1104",
+   "block": "SALVIA",
+   "floor": 11,
+   "name": "Sudhir Khare",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-101",
+   "unit": "Yucca 101",
+   "block": "YUCCA",
+   "floor": 1,
+   "name": "Pravin T. Shinde",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-102",
+   "unit": "Yucca 102",
+   "block": "YUCCA",
+   "floor": 1,
+   "name": "Uma Devi Sanhotra",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-103",
+   "unit": "Yucca 103",
+   "block": "YUCCA",
+   "floor": 1,
+   "name": "Mubin Ebrahim Shaikh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-104",
+   "unit": "Yucca 104",
+   "block": "YUCCA",
+   "floor": 1,
+   "name": "Prmod Kumar Pandey",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-201",
+   "unit": "Yucca 201",
+   "block": "YUCCA",
+   "floor": 2,
+   "name": "Nisheeth Kishore",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-202",
+   "unit": "Yucca 202",
+   "block": "YUCCA",
+   "floor": 2,
+   "name": "Piyush Jaiswal",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-203",
+   "unit": "Yucca 203",
+   "block": "YUCCA",
+   "floor": 2,
+   "name": "Ajay Kumar",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-204",
+   "unit": "Yucca 204",
+   "block": "YUCCA",
+   "floor": 2,
+   "name": "Saurabh Agrawal",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-301",
+   "unit": "Yucca 301",
+   "block": "YUCCA",
+   "floor": 3,
+   "name": "Rajneesh Kumar",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-302",
+   "unit": "Yucca 302",
+   "block": "YUCCA",
+   "floor": 3,
+   "name": "Ashish Chandra Baluni",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-303",
+   "unit": "Yucca 303",
+   "block": "YUCCA",
+   "floor": 3,
+   "name": "Anil Kumar Jain",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-304",
+   "unit": "Yucca 304",
+   "block": "YUCCA",
+   "floor": 3,
+   "name": "Somasekharan Kunnoth",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-401",
+   "unit": "Yucca 401",
+   "block": "YUCCA",
+   "floor": 4,
+   "name": "Yogesh & Shalini Nigam",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-402",
+   "unit": "Yucca 402",
+   "block": "YUCCA",
+   "floor": 4,
+   "name": "Siddhartha Ray",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-403",
+   "unit": "Yucca 403",
+   "block": "YUCCA",
+   "floor": 4,
+   "name": "Meghana Kunkerkar",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-404",
+   "unit": "Yucca 404",
+   "block": "YUCCA",
+   "floor": 4,
+   "name": "Mainak Mishra",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-501",
+   "unit": "Yucca 501",
+   "block": "YUCCA",
+   "floor": 5,
+   "name": "Deepak Bahuguna",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-502",
+   "unit": "Yucca 502",
+   "block": "YUCCA",
+   "floor": 5,
+   "name": "Kimberly Shaw",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-503",
+   "unit": "Yucca 503",
+   "block": "YUCCA",
+   "floor": 5,
+   "name": "Sanjay Kumar Mahapatra",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-504",
+   "unit": "Yucca 504",
+   "block": "YUCCA",
+   "floor": 5,
+   "name": "Rahul & Arati Thorat",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-601",
+   "unit": "Yucca 601",
+   "block": "YUCCA",
+   "floor": 6,
+   "name": "Ravi Hariharan & Proteesh",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-602",
+   "unit": "Yucca 602",
+   "block": "YUCCA",
+   "floor": 6,
+   "name": "Jila Jeet Yadav",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-603",
+   "unit": "Yucca 603",
+   "block": "YUCCA",
+   "floor": 6,
+   "name": "Sheetal & Parag Yadav",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-604",
+   "unit": "Yucca 604",
+   "block": "YUCCA",
+   "floor": 6,
+   "name": "Ajay Lakka",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-701",
+   "unit": "Yucca 701",
+   "block": "YUCCA",
+   "floor": 7,
+   "name": "Kulbhushan Kumar Kaushal",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-702",
+   "unit": "Yucca 702",
+   "block": "YUCCA",
+   "floor": 7,
+   "name": "Subrata Rath",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-703",
+   "unit": "Yucca 703",
+   "block": "YUCCA",
+   "floor": 7,
+   "name": "Saniya & Sajid Mulla",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-704",
+   "unit": "Yucca 704",
+   "block": "YUCCA",
+   "floor": 7,
+   "name": "Krishna Suri",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-801",
+   "unit": "Yucca 801",
+   "block": "YUCCA",
+   "floor": 8,
+   "name": "Shrinivas Patil",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-802",
+   "unit": "Yucca 802",
+   "block": "YUCCA",
+   "floor": 8,
+   "name": "Bhavna Mahesh Thakur",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-804",
+   "unit": "Yucca 804",
+   "block": "YUCCA",
+   "floor": 8,
+   "name": "Kulsum Vahanvaty",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-901",
+   "unit": "Yucca 901",
+   "block": "YUCCA",
+   "floor": 9,
+   "name": "Ivan Lobo",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-902",
+   "unit": "Yucca 902",
+   "block": "YUCCA",
+   "floor": 9,
+   "name": "Aster Fernandes",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-903",
+   "unit": "Yucca 903",
+   "block": "YUCCA",
+   "floor": 9,
+   "name": "Mr. Selwyn S. Fernandes",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-904",
+   "unit": "Yucca 904",
+   "block": "YUCCA",
+   "floor": 9,
+   "name": "Vikas Mujumdar",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-1001",
+   "unit": "Yucca 1001",
+   "block": "YUCCA",
+   "floor": 10,
+   "name": "Kamal Sharma",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-1002",
+   "unit": "Yucca 1002",
+   "block": "YUCCA",
+   "floor": 10,
+   "name": "Lendl & Leena Rocky Antao",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-1003",
+   "unit": "Yucca 1003",
+   "block": "YUCCA",
+   "floor": 10,
+   "name": "Adil Hodywalla",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-1004",
+   "unit": "Yucca 1004",
+   "block": "YUCCA",
+   "floor": 10,
+   "name": "Ambika Kaushik",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-1101",
+   "unit": "Yucca 1101",
+   "block": "YUCCA",
+   "floor": 11,
+   "name": "Chanchal & Trupti Sakarde",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-1102",
+   "unit": "Yucca 1102",
+   "block": "YUCCA",
+   "floor": 11,
+   "name": "Mustaqeem Hoosain",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-1103",
+   "unit": "Yucca 1103",
+   "block": "YUCCA",
+   "floor": 11,
+   "name": "Narahari Krishnamacharya",
+   "type": "Residential Flat"
+  },
+  {
+   "id": "YUCCA-1104",
+   "unit": "Yucca 1104",
+   "block": "YUCCA",
+   "floor": 11,
+   "name": "Mr Chanchal & Mrs Trupti Sakarde",
+   "type": "Residential Flat"
+  }
+ ],
+ "note": "Names as shown on the name boards in each building’s entrance lobby. Refuge flats (Salvia 804, Yucca 803) are not units. Bellis 203 has no name on the board. No amounts: balances are entered in the accounts."
+}

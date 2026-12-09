@@ -1,0 +1,1913 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Accounts – Nyati IRIS CHS</title>
+  <link rel="icon" href="assets/img/seal.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/admin.css">
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <script>try { var t = localStorage.getItem('siteTheme') || 'auto', x = localStorage.getItem('siteText'), d = document.documentElement; d.dataset.theme = t; d.dataset.brand = localStorage.getItem('siteBrand') || 'iris'; d.dataset.scheme = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; if (x) d.dataset.text = x; } catch (e) {}</script>
+  <script type="module" src="assets/js/theme.js"></script>
+</head>
+<body class="admin">
+  <div id="offline-banner" hidden>The website is PAUSED: visitors and members see the maintenance page. <a href="#website">Resume it</a></div>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/img/seal.svg" alt="" width="40" height="40">
+        <span class="brand-text"><strong>Nyati IRIS</strong><span>Society accounts</span></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="admin-nav">☰ Menu<span class="nav-here" id="nav-here"></span></button>
+      <nav id="admin-nav" class="site-nav" aria-label="Accounts" hidden>
+        <a href="#dashboard" data-need="view">Dashboard</a>
+        <a href="#bills" data-need="view">Bills</a>
+        <a href="#payments" data-need="view">Payments</a>
+        <a href="#units" data-need="view">Units</a>
+        <a href="#lift" data-need="view">Lift</a>
+        <a href="#reports" data-need="view">Reports</a>
+        <a href="#documents" data-need="view">Documents</a>
+        <a href="#letters" data-need="letters">Correspondence</a>
+        <a href="#library" data-need="library">Library</a>
+        <a href="#transfers" data-need="view">Transfers</a>
+        <a href="#members" data-need="membersTab">Members</a>
+        <a href="#website" data-need="website">Website</a>
+        <a href="#expenses" data-need="expenses">Expenses</a>
+        <a href="#directory" data-need="directory">Directory</a>
+        <a href="#activity" data-need="auditTrail">Activity</a>
+        <a href="#staff" data-need="committee">Staff</a>
+        <a href="#settings" data-need="committee">Settings</a>
+        <a href="#profile">My profile</a>
+        <button class="btn btn-small" type="button" id="signout">Sign out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap page">
+    <p id="gate" class="lede">Loading…</p>
+    <div class="callout ro-banner" id="ro-banner" hidden><strong>Read-only access.</strong> You can see everything in the accounts. Changes (bills, receipts, corrections, expenses, settings, members, deletions) are made only by the Chairman and the Treasurer, so that every entry has one responsible person.</div>
+    <div class="callout warn-note" id="committee-notice" hidden></div>
+
+    <!-- STAFF AGREEMENT (shown to staff until they accept the current version) -->
+    <section id="agreement-screen" hidden>
+      <article class="agreement" id="agreement-doc"></article>
+      <form id="agreement-form" class="form" novalidate>
+        <label class="check"><input type="checkbox" name="agree"> <span id="agreement-agree-text">I have read and understood this agreement, the access given to me and my responsibilities, and I accept them.</span></label>
+        <label>Type your full name as your signature<input type="text" name="sign" autocomplete="name" required></label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">I accept</button>
+          <button class="btn" type="button" onclick="window.print()">Print</button>
+          <button class="btn" type="button" id="agreement-decline">Decline and sign out</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="callout" id="no-units" hidden>
+      <h2>The units aren’t in the accounts yet</h2>
+      <p>The 114 flats of Bellis, Salvia and Yucca, with their owners’ names, are added with one click under <strong>Settings → Import opening balances</strong>. Until then there are no units to choose in Payments, Bills, Units or Lift.</p>
+      <div class="form-actions"><a class="btn btn-primary" href="#settings" id="no-units-go">Go to the import</a></div>
+    </div>
+
+    <form id="admin-login" class="form" hidden novalidate>
+      <h1>Committee and staff sign in</h1>
+      <button class="btn btn-google" type="button" id="admin-google"><span aria-hidden="true" class="g-logo">G</span> Continue with Google</button>
+      <p class="muted small-note">Staff invited by the committee: sign in with Google using the Gmail address you were invited with.</p>
+      <p class="or-line"><span>or with email and password</span></p>
+      <label>Email<input type="email" name="email" autocomplete="email" required></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+      <p class="form-msg" role="alert"></p>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Sign in</button></div>
+    </form>
+
+    <!-- DASHBOARD -->
+    <section class="tab" data-tab="dashboard" hidden>
+      <h1>Dashboard</h1>
+      <p class="muted" id="dash-asof"></p>
+      <dl class="dues-summary" id="dash-cards"></dl>
+      <div class="two-col">
+        <section>
+          <h2>Largest outstanding</h2>
+          <div class="table-scroll"><table><thead><tr><th>Unit</th><th>Name</th><th class="num">Balance (₹)</th></tr></thead><tbody id="dash-top"></tbody></table></div>
+        </section>
+        <section>
+          <h2>Recent receipts</h2>
+          <div class="table-scroll"><table><thead><tr><th>Date</th><th>Receipt</th><th>Unit</th><th class="num">Amount (₹)</th></tr></thead><tbody id="dash-recent"></tbody></table></div>
+        </section>
+      </div>
+      <div class="callout" id="dash-setup" hidden></div>
+    </section>
+
+    <!-- BILLS -->
+    <section class="tab" data-tab="bills" hidden>
+      <h1>Bills</h1>
+      <p class="muted">Bills are created once per unit per month. Running it again for the same month only adds bills for units that don’t have one yet. On the 1st of every month they are created automatically.</p>
+      <form id="gen-form" class="form entry-form" data-perm="generateBills" novalidate>
+        <label>Month<input type="month" name="month" required></label>
+        <label>Bill date<input type="date" name="billDate" required></label>
+        <label>Due date<input type="date" name="dueDate" required></label>
+        <label>Extra one-off charge
+          <select name="extraCode"><option value="">None</option></select>
+        </label>
+        <label>Extra amount (₹)<input type="number" name="extraAmount" min="0" step="1" inputmode="numeric"></label>
+        <label>How to charge the extra
+          <select name="extraBasis">
+            <option value="unit">Same amount for each unit</option>
+            <option value="equal">Total, divided equally</option>
+            <option value="area">Total, by carpet area (e.g. Major Repairs Fund)</option>
+          </select>
+        </label>
+        <label>Apply extra to
+          <select name="extraBlock"><option value="all">All units</option></select>
+        </label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Generate bills</button>
+          <span id="gen-progress" class="muted"></span>
+        </div>
+      </form>
+
+      <details class="callout pi-box" id="pi-box" hidden>
+        <summary><strong>Interest on past arrears</strong> <span class="muted" id="pi-sum"></span></summary>
+        <p>Works out simple interest on each unit’s overdue balance, month by month, from the ledger (the old Tally books and these accounts), at the rate in force each month under <em>Settings → Penal interest rate periods</em>. It is the same way a monthly bill charges interest: the balance at the start of the month, less interest already billed, × the month’s rate ÷ 12. Months whose bill already charged interest are left out. Nothing is charged until you add it to a month’s bills; it can be cancelled until those bills are made.</p>
+        <p class="callout warn-note small-note">Charge interest only from the date of the General Body resolution that fixed the rate, and tell members before the bills go out. Members see the calculation for their unit, the rate periods and the reference documents on their account page.</p>
+        <form id="pi-form" class="form" novalidate>
+          <div class="cr-grid">
+            <label>Interest from month<input type="month" name="from" required></label>
+            <label>Up to month<input type="month" name="to" required></label>
+            <label>Add to the bills of<input type="month" name="billMonth" required></label>
+            <label>Leave out amounts below (₹)<input type="number" name="min" min="0" step="1" value="10"></label>
+            <label>Units<select name="block"></select></label>
+          </div>
+          <div class="pi-presets"><span class="muted">Interest from:</span>
+            <button class="btn btn-small" type="button" data-pi-from="2017-04">April 2017 — after the audited years 2011-12 to 2016-17</button>
+            <button class="btn btn-small" type="button" data-pi-from="first">The first rate period</button></div>
+          <p class="muted small-note">Months before the “from” month are not charged; the dues still unpaid at its start (including older arrears) are charged from then on. If the bills of “Add to the bills of” are already made, the interest is added to them as revised bills — take any earlier calculation off those bills first (below).</p>
+          <p class="muted small-note" id="pi-rates"></p>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Work it out</button><span class="muted" id="pi-progress"></span></div>
+        </form>
+        <div id="pi-result" hidden>
+          <p class="callout warn-note small-note" id="pi-note" hidden></p>
+          <dl class="dues-summary" id="pi-cards"></dl>
+          <div class="table-scroll"><table class="pi-table"><thead><tr><th>Unit</th><th>Name</th><th class="num">Months</th><th class="num">Highest arrears</th><th class="num" id="pi-h1"></th><th class="num" id="pi-h2"></th><th class="num">Interest (₹)</th><th></th></tr></thead><tbody id="pi-rows"></tbody></table></div>
+          <div class="form-actions">
+            <button class="btn" type="button" id="pi-csv">Download (CSV)</button>
+            <button class="btn" type="button" id="pi-csv-months">Download month by month (CSV)</button>
+            <button class="btn btn-primary" type="button" id="pi-add">Add to the bills</button>
+          </div>
+        </div>
+        <h3 class="mt-sm">Calculations added to bills</h3>
+        <div class="table-scroll"><table><thead><tr><th>No.</th><th>Period</th><th>Bills of</th><th class="num">Units</th><th class="num">Interest (₹)</th><th>Status</th><th></th></tr></thead><tbody id="pi-runs"></tbody></table></div>
+        <p class="form-msg" id="pi-runs-msg" role="alert"></p>
+        <div class="pi-recount" id="pi-recount-box">
+          <h4>Unpaid interest (kept out of the interest base)</h4>
+          <p class="muted small-note">Interest is simple: each month's interest is worked out on the dues less the interest already billed and not paid, never on interest. <strong>Check</strong> counts each unit's unpaid interest again from the bills (as corrected) and the receipts, and lists any unit where it differs — e.g. after interest was taken off or added to bills before version 3.42.1.</p>
+          <div class="form-actions"><button class="btn btn-small" type="button" id="pi-recount">Check unpaid interest</button></div>
+          <div id="pi-recount-out"></div>
+        </div>
+      </details>
+
+      <details class="callout mt" id="ch-box">
+        <summary><strong>Charges to recover from units</strong> — deemed conveyance fee, legal notice, postage, printing, stationery, xerox and other expenses the Society made for particular units</summary>
+        <form id="ch-form" class="form" novalidate>
+          <div class="form-grid ch-grid">
+            <label>Head on the bill<select name="code"></select></label>
+            <label class="ch-wide">Description <span class="muted">(shown to the member on the bill’s calculation page and statement)</span><input type="text" name="detail" maxlength="200" required></label>
+          </div>
+          <fieldset><legend>When</legend>
+            <label class="check"><input type="radio" name="when" value="bill" checked> <span>Add to the bills of <input type="month" name="month" aria-label="Bill month"> (a separate line on each unit’s bill)</span></label>
+            <label class="check"><input type="radio" name="when" value="now"> <span>Debit the units’ accounts now, dated <input type="date" name="date" aria-label="Date"> (in the arrears of the next bill)</span></label>
+          </fieldset>
+          <div class="ch-fill">
+            <label>Amount per unit (₹)<input type="number" name="each" min="0" step="1"></label>
+            <button class="btn btn-small" type="button" id="ch-fill-all">Put it for all units shown</button>
+            <label>Or the units of the notices<select id="ch-from-notice"><option value="">—</option></select></label>
+            <label>Show<select id="ch-show"><option value="all">All units</option><option value="dues">Units with dues</option><option value="set">Units with an amount</option></select></label>
+            <button class="btn btn-small" type="button" id="ch-clear">Clear the amounts</button>
+          </div>
+          <div class="table-scroll ch-scroll"><table class="ch-table"><thead><tr><th>Unit</th><th>Member</th><th class="num">Dues now (₹)</th><th class="num">Amount to charge (₹)</th></tr></thead><tbody id="ch-units"></tbody></table></div>
+          <p class="small-note" id="ch-sum"></p>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit" id="ch-save">Add the charges</button></div>
+        </form>
+        <h3 class="mt-sm">Charges added</h3>
+        <p class="pcl-dup" id="ch-twice" hidden></p>
+        <div class="table-scroll"><table class="ch-runs"><thead><tr><th>Head and description</th><th>When</th><th class="num">Units</th><th class="num">Total (₹)</th><th>Status</th><th></th></tr></thead><tbody id="ch-runs"></tbody></table></div>
+        <p class="form-msg" id="ch-msg" role="status"></p>
+      </details>
+
+      <details class="callout mt" id="nt-box">
+        <summary><strong>Demand / recovery notices</strong> — the Society’s notice to members with dues (Marathi and English), with each unit’s bill and how it is worked out</summary>
+        <form id="nt-form" class="form" novalidate>
+          <div class="form-grid nt-grid">
+            <label>Subject (English)<input type="text" name="title" maxlength="160"></label>
+            <label>Subject (Marathi)<input type="text" name="titleMr" maxlength="160" lang="mr"></label>
+            <label>Letter date<input type="date" name="letterDate"></label>
+            <label>Reference <span class="muted">(the unit is added)</span><input type="text" name="refPrefix" maxlength="80"></label>
+            <label>Enclose the bills of<input type="month" name="month"></label>
+            <label>Pay within (days)<input type="number" name="days" min="1" max="60" value="7"></label>
+            <label>Units with dues of at least (₹)<input type="number" name="minAmount" min="1" value="1"></label>
+          </div>
+          <fieldset><legend>Earlier notices (mentioned in the letter)</legend><div id="nt-prev"></div><button class="btn btn-small" type="button" id="nt-prev-add">Add an earlier notice</button></fieldset>
+          <label>Interest clause (English)<textarea name="interestEn" rows="2" maxlength="600"></textarea></label>
+          <label>Interest clause (Marathi)<textarea name="interestMr" rows="2" maxlength="600" lang="mr"></textarea></label>
+          <div class="form-grid nt-grid">
+            <label>Signed by<input type="text" name="signName" maxlength="80"></label>
+            <label>Designation<select name="signRole"><option>Chairman</option><option>Secretary</option><option>Treasurer</option></select></label>
+            <label>Mobile<input type="text" name="signMobile" maxlength="20"></label>
+          </div>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn" type="button" id="nt-list">List the units with dues</button></div>
+          <div id="nt-pick" hidden>
+            <div class="table-scroll"><table class="nt-table"><thead><tr><th><input type="checkbox" id="nt-all" checked aria-label="All"></th><th>Unit</th><th>Member</th><th class="num">Dues now (₹)</th><th>Bill enclosed</th></tr></thead><tbody id="nt-units"></tbody></table></div>
+            <p class="small-note" id="nt-sum"></p>
+            <div class="form-actions"><button class="btn btn-primary" type="submit" id="nt-save">Prepare the notices</button></div>
+          </div>
+        </form>
+        <h3 class="mt-sm">Notices prepared</h3>
+        <div id="nt-runs"></div>
+        <p class="form-msg" id="nt-msg" role="status"></p>
+      </details>
+
+      <div class="account-head">
+        <h2 id="bills-title">Bills</h2>
+        <div class="form-actions">
+          <label class="inline-label">Show month<input type="month" id="bills-month"></label>
+          <a class="btn" id="print-all" target="_blank" rel="noopener">Print all bills</a>
+          <a class="btn btn-primary" id="print-post" target="_blank" rel="noopener" hidden title="Each bill with How this bill is worked out, the annexures and the unit’s ledger">Print for posting (bill, calculation, ledger)</a>
+        </div>
+      </div>
+      <div id="bills-revised"></div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Bill no.</th><th>Unit</th><th>Name</th><th class="num">Arrears</th><th class="num">This month</th><th class="num">Total</th><th></th></tr></thead>
+        <tbody id="bills-rows"></tbody>
+        <tfoot id="bills-foot"></tfoot>
+      </table></div>
+    </section>
+
+    <!-- PAYMENTS -->
+    <section class="tab" data-tab="payments" hidden>
+      <h1>Payments and receipts</h1>
+
+      <details class="callout" id="pcl-box">
+        <summary><strong>Payments reported by members</strong> <span class="pcl-count" id="pcl-count"></span></summary>
+        <p class="small-note">A unit’s owner, family member or tenant reports a payment with the proof. Check it in the Society’s bank statement, then <strong>Verify and make the receipt</strong> (the receipt is made as for any payment, and the member is emailed), <strong>Ask for details</strong>, or mark it <strong>Not found in the bank</strong>.</p>
+        <div class="filter-row"><label>Show<select id="pcl-show"><option value="submitted">Waiting to be checked</option><option value="query">Asked for details</option><option value="verified">Verified</option><option value="rejected">Not found</option><option value="all">All</option></select></label></div>
+        <div class="table-scroll"><table class="pcl-table">
+          <thead><tr><th>Unit</th><th>Paid on</th><th class="num">Amount (₹)</th><th>How / reference</th><th>Reported by</th><th>Status</th><th></th></tr></thead>
+          <tbody id="pcl-rows"></tbody>
+        </table></div>
+        <p class="form-msg" id="pcl-msg" role="status"></p>
+        <dialog id="pcl-dialog">
+          <form id="pcl-form" class="form" method="dialog" novalidate>
+            <h2 id="pcl-title">Verify the payment</h2>
+            <p class="small-note" id="pcl-info"></p>
+            <p class="pcl-dup" id="pcl-dup" hidden></p>
+            <div class="form-grid pcl-grid">
+              <label>Date credited / paid<input type="date" name="date" required></label>
+              <label>Amount (₹)<input type="number" name="amount" min="1" step="1" required></label>
+              <label>Mode<select name="mode"></select></label>
+              <label>UTR / cheque / ref. no.<input type="text" name="reference"></label>
+              <label>Bank (for cheques)<input type="text" name="bank"></label>
+              <label>Against bill no.<input type="text" name="billNo"></label>
+            </div>
+            <label>Note on the receipt<input type="text" name="note"></label>
+            <label class="check"><input type="checkbox" name="matched"> I have found this amount in the Society’s bank statement</label>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions"><button class="btn btn-primary" type="submit" id="pcl-verify">Verify and make the receipt</button><button class="btn" type="button" data-close>Cancel</button></div>
+          </form>
+        </dialog>
+      </details>
+
+      <details class="callout" id="bank-box" hidden>
+        <summary><strong>Bank book (from the bank’s SMS)</strong> <span class="pcl-count" id="bank-count"></span></summary>
+        <p class="small-note">Copy the bank’s SMS from the phone — one or many at a time — and paste them here, or import the bank’s statement (PDF) for past years. Each debit and credit is kept with the balance the bank gave, and matched: credits to receipts (or payments reported by members), debits to expenses (✓ = cheque / reference number agrees). The same SMS pasted again is left out. Nothing in the unit accounts changes here: receipts and expenses are still made in their own pages.</p>
+        <div id="bank-add"><label>Bank SMS<textarea id="bank-paste" rows="4" placeholder="IDBI Bank A/C … debited INR. 18500.00 Det:By CLG 262600 … Chq No 262600. Bal … INR. 50341.90 as of 08DEC 15:53 hrs."></textarea></label>
+        <div class="form-actions"><button class="btn" type="button" id="bank-read">Read the SMS</button>
+          <label class="btn btn-small file-btn">Import a bank statement (PDF)…<input type="file" id="bank-pdf" accept="application/pdf,.pdf" hidden></label></div></div>
+        <div id="bank-preview"></div>
+        <div class="filter-row mt">
+          <label>Month<input type="month" id="bank-month" data-empty="All months"></label>
+          <label id="bank-acc-l" hidden>Account<select id="bank-acc"></select></label>
+          <label>Show<select id="bank-show"><option value="">All</option><option value="open">Not matched yet</option></select></label>
+          <label>Find<input type="search" id="bank-find" placeholder="name, cheque, ref., amount"></label>
+          <button class="btn btn-small" type="button" id="bank-all">All months</button>
+          <button class="btn btn-small" type="button" id="bank-csv">Download CSV</button>
+          <button class="btn btn-small" type="button" id="bank-linkall" hidden>Link all ✓</button>
+        </div>
+        <p class="small-note" id="bank-summary"></p>
+        <div class="table-scroll"><table class="bank-table">
+          <thead><tr><th>Date</th><th>Particulars</th><th>Chq / ref.</th><th class="num">Debit (₹)</th><th class="num">Credit (₹)</th><th class="num">Balance (₹)</th><th>Matched to</th></tr></thead>
+          <tbody id="bank-rows"></tbody>
+        </table></div>
+        <p class="form-msg" id="bank-msg" role="status"></p>
+      </details>
+      <form id="pay-form" class="form entry-form" data-perm="recordPayments" novalidate>
+        <label class="wide">Unit<select name="unitId" id="pay-unit" required><option value="">Choose unit</option></select></label>
+        <p class="wide pay-info muted" id="pay-info"></p>
+        <label>Payment date<input type="date" name="date" required></label>
+        <label>Amount (₹)<input type="number" name="amount" min="1" step="1" inputmode="numeric" required></label>
+        <label>Mode<select name="mode" id="pay-mode"></select></label>
+        <label>UTR / cheque / ref. no.<input type="text" name="reference"></label>
+        <label>Bank (for cheques)<input type="text" name="bank"></label>
+        <label>Against bill no.<input type="text" name="billNo" id="pay-bill"></label>
+        <label class="wide">Note<input type="text" name="note" placeholder="Optional"></label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save payment and create receipt</button></div>
+      </form>
+
+      <div class="account-head">
+        <h2>Receipt register</h2>
+        <div class="form-actions">
+          <label class="inline-label">Month<input type="month" id="pay-month"></label>
+          <button class="btn" type="button" id="pay-csv">Download CSV</button>
+        </div>
+      </div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Date</th><th>Receipt no.</th><th>Unit</th><th>Name</th><th>Mode / ref.</th><th class="num">Amount (₹)</th><th></th></tr></thead>
+        <tbody id="pay-rows"></tbody>
+        <tfoot id="pay-foot"></tfoot>
+      </table></div>
+    </section>
+
+    <!-- UNITS -->
+    <section class="tab" data-tab="units" hidden>
+      <h1>Units</h1>
+      <div class="account-head">
+        <label class="search"><span class="visually-hidden">Search units</span><input type="search" id="units-search" placeholder="Search name or unit"></label>
+        <button class="btn" type="button" id="measure-toggle" data-perm="editUnits">Enter area, water usage and lift for all units</button>
+      </div>
+      <form id="measure-form" class="mt-sm" hidden novalidate>
+        <p class="muted">Used by the Monthly Maintenance Calculation: carpet area for sinking, repairs, property tax, insurance and major repairs; water usage for water charges (shared equally among units using water); lift for lift charges.</p>
+        <div class="callout">
+          <p><strong>Carpet areas from the Index II documents and the PMC-approved plans.</strong> <span id="index2-summary"></span></p>
+          <div class="form-actions">
+            <button class="btn" type="button" id="index2-fill">Fill carpet areas from Index II</button>
+            <button class="btn" type="button" id="plan-fill">Fill shops from approved plan</button>
+            <label class="check"><input type="checkbox" id="index2-overwrite"> Also replace areas already entered</label>
+          </div>
+          <p class="muted small-note">Only areas written as carpet are filled. Built-up, saleable or unstated areas are shown under “Index II” for reference; enter the carpet figure from the member’s agreement. Lofts and terraces are not added. Nothing is saved until you click Save all units.</p>
+        </div>
+        <div class="grid-tools">
+          <label class="search"><span class="visually-hidden">Find a unit</span><input type="search" id="measure-search" placeholder="Find unit or name, e.g. Yucca 1101"></label>
+          <label class="check"><input type="checkbox" id="measure-missing"> Show only units without a carpet area</label>
+          <span class="muted" id="measure-count"></span>
+        </div>
+        <div class="table-scroll"><table class="measure">
+          <thead><tr><th>Unit and member</th><th class="num">Carpet area<br>(sq ft)</th><th>Where the area comes from</th><th>Water usage</th><th>Lift</th></tr></thead>
+          <tbody id="measure-rows"></tbody>
+        </table></div>
+        <div class="save-bar">
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save all units</button>
+            <span class="muted small-note">Nothing is saved until you click this.</span></div>
+        </div>
+      </form>
+      <details class="glossary mt-sm" data-perm="committee">
+        <summary>Add a unit missing from the list</summary>
+        <form id="addunit-form" class="form entry-form" novalidate>
+          <label>Flat no. (e.g. 1101)<input type="text" name="unit" required></label>
+          <label>Building<select name="block"></select></label>
+          <label>Premises type<select name="type"></select></label>
+          <label class="wide">Member / owner name<input type="text" name="name"></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Add unit</button></div>
+          <p class="muted small-note wide-all">The unit starts at ₹0 and is marked “Under verification”. Add its opening balance as a correction once checked.</p>
+        </form>
+      </details>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Unit</th><th>Name</th><th>Charge category</th><th>Lift</th><th>Status</th><th class="num">Balance (₹)</th><th class="num">BPM (₹)</th><th></th></tr></thead>
+        <tbody id="units-rows"></tbody>
+      </table></div>
+
+      <dialog id="unit-dialog">
+        <form id="unit-form" class="form" method="dialog" novalidate>
+          <h2 id="unit-title">Unit</h2>
+          <label>Member / owner name<input type="text" name="name"></label>
+          <label>Premises type<select name="type"></select></label>
+          <label>Charge category<select name="category"></select></label>
+          <label>Status<select name="status"><option value="">Not set</option></select></label>
+          <p class="muted small">Rented or Tenant status adds non-occupancy charges at the percentage set in Settings.</p>
+          <label>Served by lift
+            <select name="liftGroup" data-lift-select="none"><option value="">No lift</option></select>
+          </label>
+          <p class="muted small">Units served by a lift pay its yearly lift charge (where their category has one) and share its AMC and repair expenses.</p>
+          <div class="field-row">
+            <label>Carpet area (sq ft)<input type="number" name="carpetArea" min="0" step="1" inputmode="numeric"></label>
+            <label>Water usage<select name="inlets"><option value="0">No</option><option value="1">Yes</option></select></label>
+            <label>Two-wheelers (parking)<input type="number" name="twoWheelers" min="0" step="1" inputmode="numeric"></label>
+            <label>Four-wheelers (parking)<input type="number" name="fourWheelers" min="0" step="1" inputmode="numeric"></label>
+          </div>
+          <label>Construction cost certified by architect (₹, total for this unit; leave blank to use cost per sq ft × area)<input type="number" name="constructionCost" min="0" step="1" inputmode="numeric"></label>
+          <label>Builder pending maintenance (₹)<input type="number" name="bpm" min="0" step="1"></label>
+          <fieldset class="charges">
+            <legend>Amounts for this unit only (leave blank to use its charge category and Settings)</legend>
+            <div id="unit-charges"></div>
+          </fieldset>
+          <label class="check"><input type="checkbox" name="active"> Bill this unit every month</label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" value="save" data-perm="editUnits">Save unit</button>
+            <button class="btn" type="button" data-close>Close</button>
+            <button class="btn btn-danger" type="button" id="unit-remove" hidden>Remove this unit</button>
+          </div>
+        </form>
+        <h3>Account</h3>
+        <div class="table-scroll"><table class="ledger">
+          <thead><tr><th>Date</th><th>Particulars</th><th>Receipt</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Balance</th></tr></thead>
+          <tbody id="unit-ledger"></tbody>
+        </table></div>
+        <form id="adj-form" class="form entry-form" data-perm="corrections" novalidate>
+          <h3 class="wide">Add a correction</h3>
+          <label>Date<input type="date" name="date" required></label>
+          <label class="wide">Particulars<input type="text" name="particulars" placeholder="e.g. Opening balance verified from receipts" required></label>
+          <label>Debit (₹, adds to dues)<input type="number" name="debit" min="0" step="1"></label>
+          <label>Credit (₹, reduces dues)<input type="number" name="credit" min="0" step="1"></label>
+          <label class="check wide"><input type="checkbox" name="clearUnverified"> Opening balance is now verified</label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn" type="submit">Add correction</button></div>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- REPORTS (financial year) -->
+    <section class="tab" data-tab="reports" hidden>
+      <div class="account-head">
+        <div><h1>Reports</h1><p class="muted">All figures for one financial year (1 April to 31 March), worked out from the unit ledgers, bills and receipts.</p></div>
+        <div class="form-actions">
+          <label class="inline-label">Financial year<select id="rp-fy"></select></label>
+          <button class="btn" type="button" id="rp-print">Print</button>
+          <button class="btn" type="button" id="rp-csv">Download CSV</button>
+        </div>
+      </div>
+      <div class="segmented uf-tabs" id="rp-tabs" role="group" aria-label="Report">
+        <button type="button" data-rp="summary" aria-pressed="true">Year summary</button>
+        <button type="button" data-rp="audited" aria-pressed="false">Audited statements</button>
+        <button type="button" data-rp="trend" aria-pressed="false">Over the years</button>
+        <button type="button" data-rp="members" aria-pressed="false">Member-wise statement</button>
+        <button type="button" data-rp="heads" aria-pressed="false">Billing by head</button>
+        <button type="button" data-rp="collections" aria-pressed="false">Collections</button>
+        <button type="button" data-rp="tally" aria-pressed="false">Tally books</button>
+        <button type="button" data-rp="close" aria-pressed="false">Year closing</button>
+      </div>
+      <p class="muted" id="rp-status"></p>
+      <div id="rp-body"></div>
+    </section>
+
+    <!-- DOCUMENTS (archive) -->
+    <section class="tab" data-tab="documents" hidden>
+      <h1>Documents</h1>
+      <p class="muted">The Society’s records: audited accounts, AGM minutes, notices. Approved members can open these from <em>My account</em> on the website; nobody else can. Deleting one asks why and keeps a copy (with the PDF) in the Recycle Bin of the Society’s Google Drive first.</p>
+      <div class="table-scroll"><table><thead><tr><th>Document</th><th>Year</th><th>Category</th><th class="num">Pages</th><th class="num">Size</th><th></th></tr></thead><tbody id="doc-rows"></tbody></table></div>
+      <p class="form-msg" id="doc-open-msg" role="alert"></p>
+
+      <form id="doc-form" class="form entry-form mt-sm" data-perm="committee" novalidate>
+        <h2 class="wide-all">Add a document</h2>
+        <label class="wide">PDF file<input type="file" name="file" accept="application/pdf,.pdf" required></label>
+        <label class="wide">Title<input type="text" name="title" placeholder="e.g. Audited accounts 2025-26" required></label>
+        <label>Category<select name="category"></select></label>
+        <label>Financial year (if any)<input type="text" name="fy" placeholder="2025-26" pattern="\d{4}-\d{2}"></label>
+        <label class="wide">Note<input type="text" name="note" placeholder="e.g. Statutory audit, class A"></label>
+        <p class="form-msg wide-all" role="alert"></p>
+        <div class="form-actions wide-all"><button class="btn btn-primary" type="submit">Upload</button><span class="muted" id="doc-progress"></span></div>
+        <p class="muted small-note wide-all">PDFs up to 15 MB. Large scans should be compressed first.</p>
+      </form>
+    </section>
+
+    <!-- LIFT -->
+    <section class="tab" data-tab="lift" hidden>
+      <h1>Lift expenses</h1>
+      <p class="muted">Record each lift expense other than the yearly lift charge (AMC invoice, repair, wear and tear, parts, licence). It is divided equally among the units served by that lift and added to their bills as “Lift AMC / Repairs (shared)”, in one month or spread over several months. Each bill lists the expense it includes.</p>
+      <p class="callout" id="lift-served"></p>
+      <form id="lift-form" class="form entry-form" data-perm="liftExpenses" novalidate>
+        <label>Date of expense<input type="date" name="date" required></label>
+        <label>Lift<select name="lift" data-lift-select="contract"></select></label>
+        <label>Type<select name="kind"></select></label>
+        <label class="wide">Description<input type="text" name="description" placeholder="e.g. Door motor replaced, AMC Apr 2026 – Mar 2027" required></label>
+        <label>Vendor<input type="text" name="vendor"></label>
+        <label>Invoice no.<input type="text" name="invoiceNo"></label>
+        <label>Paid by (cheque / UTR)<input type="text" name="paidRef"></label>
+        <label>Amount (₹)<input type="number" name="amount" min="1" step="1" inputmode="numeric" required></label>
+        <label>Recover from bill month<input type="month" name="startMonth" required></label>
+        <label>Number of monthly instalments<input type="number" name="instalments" min="1" max="24" step="1" value="1"></label>
+        <p class="wide muted" id="lift-preview"></p>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save lift expense</button></div>
+      </form>
+      <h2 class="mt">Lift expense register</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Date</th><th>Lift</th><th>Type</th><th>Description</th><th class="num">Amount (₹)</th><th class="num">Units</th><th class="num">Per unit (₹)</th><th>Billed</th><th></th></tr></thead>
+        <tbody id="lift-rows"></tbody>
+        <tfoot id="lift-foot"></tfoot>
+      </table></div>
+    </section>
+
+    <!-- UNIT FILE -->
+    <section class="tab" data-tab="unitfile" hidden>
+      <p class="muted"><a href="#units">← All units</a></p>
+      <div class="account-head">
+        <div><h1 id="uf-title">Unit file</h1><p id="uf-sub" class="muted"></p></div>
+        <div class="form-actions">
+          <label class="inline-label">Go to unit<select id="uf-pick"></select></label>
+          <button class="btn" type="button" id="uf-print">Print unit file</button>
+        </div>
+      </div>
+      <dl class="dues-summary" id="uf-cards"></dl>
+      <div class="segmented uf-tabs" id="uf-tabs" role="group" aria-label="Unit file sections">
+        <button type="button" data-pane="account" aria-pressed="true">Account</button>
+        <button type="button" data-pane="members" aria-pressed="false">Members (I &amp; J register)</button>
+        <button type="button" data-pane="tenants" aria-pressed="false">Tenants and rental history</button>
+        <button type="button" data-pane="comms" aria-pressed="false">Communication</button>
+        <button type="button" data-pane="utility" aria-pressed="false">Electricity and property tax</button>
+        <button type="button" data-pane="mdocs" aria-pressed="false">From the member <span class="count-pill" id="mdocs-count" hidden></span></button>
+        <button type="button" data-pane="oldrcpt" aria-pressed="false">Old receipts</button>
+        <button type="button" data-pane="dup" aria-pressed="false">Duplicate receipts</button>
+      </div>
+      <p class="muted small-note uf-backup-line"><span id="uf-backup">Google Drive backup: not saved yet.</span>
+        <button class="btn-link" type="button" id="uf-backup-now" data-perm="unitRecords">Back up now</button></p>
+
+      <div class="uf-pane" data-pane="account">
+        <h2>Account</h2>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="button" id="uf-pay" data-perm="recordPayments">Record a payment</button>
+          <button class="btn" type="button" id="uf-edit">Edit unit details / add correction</button>
+          <a class="btn" href="#activity" id="uf-activity" data-perm="auditTrail">Who changed this account</a>
+        </div>
+        <h3 class="mt-sm">Balance at the end of each financial year</h3>
+        <p class="muted small-note">31 March of each year: audited member-wise lists where loaded, then the unit ledger (Tally, then these accounts).</p>
+        <div class="table-scroll"><table><thead><tr><th>Year</th><th>As on</th><th>Source</th><th>Name in the record</th><th class="num">Balance (₹)</th><th>Note</th></tr></thead><tbody id="uf-years"></tbody></table></div>
+        <p id="uf-handover" class="callout" hidden></p>
+        <div id="uf-bpm"></div>
+        <div class="account-head mt-sm"><h3>Ledger (every bill, payment and correction)</h3>
+          <label class="inline-label">Financial year<select id="uf-fy"><option value="">All years</option></select></label></div>
+        <div class="table-scroll"><table class="ledger"><thead><tr><th>Date</th><th>Particulars</th><th>Receipt</th><th class="num">Debit (₹)</th><th class="num">Credit (₹)</th><th class="num">Balance (₹)</th></tr></thead><tbody id="uf-ledger"></tbody></table></div>
+        <div class="two-col mt-sm">
+          <section><h3>Bills</h3><div class="table-scroll"><table><thead><tr><th>Bill no.</th><th>Month</th><th class="num">Total (₹)</th><th></th></tr></thead><tbody id="uf-bills"></tbody></table></div></section>
+          <section><h3>Receipts</h3><div class="table-scroll"><table><thead><tr><th>Receipt no.</th><th>Date</th><th>Mode</th><th class="num">Amount (₹)</th><th></th></tr></thead><tbody id="uf-receipts"></tbody></table></div></section>
+        </div>
+      </div>
+
+      <div class="uf-pane" data-pane="members" hidden>
+        <h2>Members of this unit (I &amp; J register)</h2>
+        <p class="muted">Every person who has been a member of this unit, with admission, share certificate, nomination and cessation details as entered in the Society’s I register (register of members) and J register (list of members). Past members stay on record.</p>
+        <div class="form-actions"><button class="btn btn-primary" type="button" data-add="members" data-perm="unitRecords">Add member record</button></div>
+        <div class="table-scroll"><table><thead><tr><th>Member</th><th>Type</th><th>Contact</th><th>Admitted</th><th>Share certificate</th><th>I / J no.</th><th>Nominee</th><th>Status</th><th></th></tr></thead><tbody id="uf-members"></tbody></table></div>
+        <div id="uf-audit-names"></div>
+      </div>
+
+      <div class="uf-pane" data-pane="tenants" hidden>
+        <h2>Tenants and rental history</h2>
+        <p class="muted">Every tenancy, current and past: who, from when to when, the leave and licence agreement, police verification and society NOC. Keep document links for the agreement and police acknowledgement.</p>
+        <div class="form-actions"><button class="btn btn-primary" type="button" data-add="tenants" data-perm="unitRecords">Add tenancy</button></div>
+        <div class="table-scroll"><table><thead><tr><th>Tenant</th><th>Use</th><th>Period</th><th>Agreement</th><th>Police verification</th><th>Status</th><th></th></tr></thead><tbody id="uf-tenants"></tbody></table></div>
+      </div>
+
+      <div class="uf-pane" data-pane="comms" hidden>
+        <h2>Communication</h2>
+        <p class="muted">Letters, notices, emails, WhatsApp messages, calls and meetings with this unit’s member or tenant.</p>
+        <div class="form-actions"><button class="btn btn-primary" type="button" data-add="comms" data-perm="unitRecords">Add communication</button></div>
+        <div class="table-scroll"><table><thead><tr><th>Date</th><th>How</th><th>Direction</th><th>Subject</th><th>Ref. no.</th><th>Follow up</th><th></th></tr></thead><tbody id="uf-comms"></tbody></table></div>
+        <h3 class="mt-sm">In the Society’s correspondence register</h3>
+        <p class="muted small-note">Letters to or from outside offices (DDR, PMC, MSEDCL, police, banks…) recorded in the Correspondence tab as being about this unit.</p>
+        <div class="table-scroll"><table><thead><tr><th>No.</th><th>Date</th><th>From / to</th><th>Subject</th><th>Status</th></tr></thead><tbody id="uf-letters"></tbody></table></div>
+      </div>
+
+      <div class="uf-pane" data-pane="utility" hidden>
+        <h2>Electricity (MSEB) and property tax (PMC)</h2>
+        <p class="muted">The unit’s electricity connection and its Pune Municipal Corporation property tax record, with a scan of each bill. If MSEB bills the unit at a commercial tariff, or PMC taxes it as non-residential, while the Society’s records show a residential flat, the unit is flagged: it may be used for business without the Society being informed.</p>
+        <div id="ut-flag"></div>
+        <h3>Electricity (MSEB / MSEDCL)</h3>
+        <div class="form-actions"><button class="btn btn-primary" type="button" data-add="electricity" data-perm="unitRecords">Add electricity bill</button></div>
+        <div class="table-scroll"><table><thead><tr><th>Bill month</th><th>Consumer no.</th><th>Name on the bill</th><th>Tariff</th><th class="num">Units</th><th class="num">Amount (₹)</th><th>Scan</th><th></th></tr></thead><tbody id="uf-electricity"></tbody></table></div>
+        <h3 class="mt-sm">Property tax (Pune Municipal Corporation)</h3>
+        <div class="form-actions"><button class="btn btn-primary" type="button" data-add="propertyTax" data-perm="unitRecords">Add property tax record</button></div>
+        <div class="table-scroll"><table><thead><tr><th>Year</th><th>Property no.</th><th>Name in PMC record</th><th>Use as assessed</th><th class="num">Tax (₹)</th><th>Paid</th><th>Scan</th><th></th></tr></thead><tbody id="uf-propertyTax"></tbody></table></div>
+        <details class="glossary mt-sm" id="ut-all-wrap"><summary>All units: residential flats billed or taxed as commercial</summary>
+          <p class="muted">Looks through every unit file for a commercial electricity tariff, a non-residential property tax assessment or a commercial tenancy where the unit is recorded as a Residential Flat.</p>
+          <button class="btn" type="button" id="ut-check-all">Check all units</button>
+          <div id="ut-all" class="mt-sm"></div>
+        </details>
+      </div>
+
+      <div class="uf-pane" data-pane="mdocs" hidden>
+        <h2>Documents from the member</h2>
+        <p class="muted">What the unit’s member uploaded on the portal: title documents with Index II, rental agreements, police verification, occupants, past tenancies and applications. When the member hands over the physical copy, check it against the upload and press <strong>Acknowledge</strong>: an acknowledgment number is given and shown to the member. If something is wrong or missing, <strong>Return</strong> it with the reason; the member can correct it.</p>
+        <div class="table-scroll"><table><thead><tr><th>Uploaded</th><th>Document</th><th>Details</th><th>Files</th><th>Status</th><th></th></tr></thead><tbody id="uf-mdocs"></tbody></table></div>
+        <h3 class="mt-sm">Member portal agreements</h3>
+        <div class="table-scroll"><table><thead><tr><th>Name</th><th>Version</th><th>Accepted</th><th>Copy</th><th></th></tr></thead><tbody id="uf-agreements"></tbody></table></div>
+        <p class="form-msg" id="uf-mdocs-msg" role="alert"></p>
+      </div>
+
+      <dialog id="ack-dialog">
+        <form id="ack-form" class="form" novalidate>
+          <h2 id="ack-title">Acknowledge the physical copy</h2>
+          <p class="muted" id="ack-what"></p>
+          <div id="ack-ack">
+            <label>Physical copy received on<input type="date" name="date" required></label>
+            <label>Remarks (optional)<input type="text" name="note" maxlength="200" placeholder="e.g. Self-attested copy, 42 pages, checked with the original"></label>
+            <p class="muted small-note">An acknowledgment number (ACK/year/number) is given when you save.</p>
+          </div>
+          <div id="ack-return" hidden>
+            <label>What needs to be corrected<textarea name="reason" rows="3" maxlength="400"></textarea></label>
+          </div>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button><button class="btn" type="button" id="ack-cancel">Cancel</button></div>
+        </form>
+      </dialog>
+
+      <div class="uf-pane" data-pane="oldrcpt" hidden>
+        <h2>Old receipts</h2>
+        <p class="muted">Receipts recorded by the past committee in their Excel sheets (October 2011 to October 2016). They are part of this unit’s ledger: receipts towards maintenance reduce the balance; other payments (builder pending, transfer fee …) are listed but don’t change it. Check each line against the physical receipt book and mark it, or correct it. Every change is logged with who made it and why.</p>
+        <dl class="dues-summary" id="pr-cards"></dl>
+        <div class="grid-tools">
+          <label class="inline-label">Show<select id="pr-filter">
+            <option value="">All lines</option><option value="check">Lines to check</option><option value="unchecked">Not yet checked</option>
+            <option value="verified">Checked</option><option value="disputed">Discrepancies</option><option value="notcounted">Not counted (duplicate, cancelled …)</option>
+          </select></label>
+          <button class="btn btn-primary" type="button" id="pr-add" data-perm="corrections">Add a receipt from the book</button>
+        </div>
+        <div class="table-scroll"><table class="pr-table"><thead><tr><th>Date</th><th>Receipt</th><th>For</th><th>Mode / remark</th><th class="num">Amount (₹)</th><th>Status</th><th></th></tr></thead><tbody id="pr-rows"></tbody></table></div>
+        <div id="pr-years"></div>
+        <details class="glossary mt-sm"><summary>Change log for this unit’s old receipts</summary><div id="pr-log"></div></details>
+      </div>
+
+      <div class="uf-pane" data-pane="dup" hidden>
+        <h2>Duplicate receipts</h2>
+        <p class="muted">When a member asks for a copy of an earlier receipt, tick the payments here and print them. Every payment recorded for this unit is listed: receipts from these accounts, and receipts in the Society’s earlier books (Tally). Each copy is headed <strong>DUPLICATE RECEIPT</strong>, keeps the original date and number, and is recorded below with who issued it and why.</p>
+        <div class="grid-tools">
+          <label class="inline-label">Financial year<select id="dup-fy"><option value="">All years</option></select></label>
+          <label class="inline-label">Recorded in<select id="dup-src">
+            <option value="">Everywhere</option><option value="web">These accounts</option><option value="tally">Tally</option><option value="old">Past committee</option>
+          </select></label>
+        </div>
+        <div class="table-scroll"><table class="dup-table"><thead><tr>
+          <th><input type="checkbox" id="dup-all" aria-label="Select all payments shown"></th><th>Date</th><th>Receipt no.</th><th>Recorded in</th><th>Paid by</th><th>Towards</th><th class="num">Amount (₹)</th>
+        </tr></thead><tbody id="dup-rows"></tbody></table></div>
+        <form id="dup-form" class="form dup-form" novalidate data-perm="recordPayments">
+          <div class="form-row">
+            <label>Name on the receipts<input type="text" name="name" id="dup-name" autocomplete="off" aria-describedby="dup-name-hint"></label>
+            <label>Reason<select name="reason">
+              <option>Requested by the member</option><option>Original receipt lost</option><option>For a bank or loan</option>
+              <option>For sale or transfer of the unit</option><option>For the member’s records</option><option value="other">Other (write below)</option>
+            </select></label>
+          </div>
+          <p class="muted small-note" id="dup-name-hint">Used for receipts from Tally and the past committee. Receipts from these accounts keep the name printed on the original. Change it if an earlier owner made the payment.</p>
+          <label>Details (optional)<input type="text" name="details" maxlength="160" placeholder="e.g. Letter dated 15/11/2026 from the member"></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit" id="dup-print" disabled>Print duplicate receipts</button><span class="muted" id="dup-count">Nothing selected</span></div>
+        </form>
+        <h3 class="mt-sm">Duplicates issued for this unit</h3>
+        <div class="table-scroll"><table><thead><tr><th>Reference</th><th>Issued on</th><th>By</th><th>Receipts</th><th>Reason</th><th></th></tr></thead><tbody id="dup-log"></tbody></table></div>
+      </div>
+
+      <dialog id="ufdoc-dialog">
+        <div class="form">
+          <h2 id="ufdoc-title">Document</h2>
+          <div id="ufdoc-body" class="ufdoc-body">Loading…</div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="button" id="ufdoc-save">Save / open</button>
+            <button class="btn" type="button" id="ufdoc-close">Close</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog id="pr-dialog">
+        <form id="pr-form" class="form" method="dialog" novalidate>
+          <h2 id="pr-title">Old receipt</h2>
+          <p class="muted small-note" id="pr-source"></p>
+          <div id="pr-checks"></div>
+          <div class="rec-grid">
+            <label>Receipt no.<input type="text" name="receiptNo" required></label>
+            <label>Date<input type="date" name="date" required></label>
+            <label>Cash (₹)<input type="number" name="cash" min="0" step="0.01" inputmode="decimal"></label>
+            <label>Cheque / online (₹)<input type="number" name="cheque" min="0" step="0.01" inputmode="decimal"></label>
+            <label>Paid for<select name="head"></select></label>
+            <label>Status<select name="status"></select></label>
+            <label class="full">Months / details (as on the receipt)<input type="text" name="period"></label>
+            <label class="full">Bank, cheque no. or remark<input type="text" name="remark"></label>
+            <h3>Checked against the physical receipt book</h3>
+            <label class="full">Result<select name="verify"></select></label>
+            <label class="full">Note (e.g. receipt book no. and page)<input type="text" name="verifyNote"></label>
+            <label class="full">What the receipt book shows, or the reason for the change *<input type="text" name="reason" required placeholder="e.g. Receipt book 3, page 41 shows ₹18,700 by SBI cheque"></label>
+          </div>
+          <p class="muted small-note" id="pr-typed"></p>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Save</button>
+            <button class="btn" type="button" data-close>Close</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="rec-dialog">
+        <form id="rec-form" class="form" method="dialog" novalidate>
+          <h2 id="rec-title">Record</h2>
+          <div id="rec-fields" class="rec-grid"></div>
+          <fieldset class="rec-files" id="rec-files-box">
+            <legend>Scans and documents</legend>
+            <ul class="rec-file-list" id="rec-file-list"></ul>
+            <label>Add photos or PDF files<input type="file" id="rec-file-input" accept="image/*,application/pdf" multiple></label>
+            <p class="muted small-note" id="rec-files-note">Kept in the Society’s Google Drive, in this unit’s folder.</p>
+          </fieldset>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Save</button>
+            <button class="btn" type="button" data-close>Close</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- CORRESPONDENCE (3.14): inward / outward register -->
+    <section class="tab" data-tab="transfers" hidden>
+      <h1>Membership transfers</h1>
+      <p class="muted">The set of documents each unit must submit when a member dies (transmission) or the unit is sold (transfer), tracked unit by unit: what has been received, the scans (kept in the unit’s Drive folder, <em>Membership transfer</em>), the committee’s resolution and the endorsed share certificate. Members see their unit’s list and the formats on their page.</p>
+      <div class="filter-row tr-filters">
+        <label>Search<input type="search" id="tr-q" placeholder="Unit, member or new member"></label>
+        <label>Show<select id="tr-show"><option value="open">Transfers in progress</option><option value="done">Completed</option><option value="none">Units with no transfer recorded</option><option value="all">All units</option></select></label>
+        <button class="btn btn-primary" type="button" id="tr-new" data-unitrecords>Start a transfer…</button>
+      </div>
+      <p class="small-note" id="tr-summary"></p>
+      <div class="table-scroll"><table class="tr-table">
+        <thead><tr><th>Unit</th><th>Member on record</th><th>Transfer</th><th>Documents</th><th>Status</th><th></th></tr></thead>
+        <tbody id="tr-rows"></tbody>
+      </table></div>
+      <p class="form-msg" id="tr-msg" role="status"></p>
+
+      <details class="mt" id="trc-box">
+        <summary>The checklists and their formats</summary>
+        <p class="small-note">The documents asked for in each kind of transfer. Each can point to a blank form in the <a href="#library">Library</a> (add the bye-law forms there first: <em>Library → Add the bye-law forms in one go</em>; then <strong>Use the bye-law forms from the Library</strong> links them), or to one of the Society’s letters, which print filled in with the case’s details. Only the committee changes the lists; transfers already started keep the list they started with.</p>
+        <div id="trc-lists"></div>
+        <p class="form-msg" id="trc-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="button" id="trc-save" data-committee>Save the checklists</button><button class="btn" type="button" id="trc-forms" data-committee>Use the bye-law forms from the Library</button><button class="btn" type="button" id="trc-reset" data-committee>Back to the standard lists</button></div>
+      </details>
+
+      <dialog id="tr-dialog" class="wide-dialog">
+        <form id="tr-form" class="form" method="dialog" novalidate>
+          <h2 id="tr-title">Membership transfer</h2>
+          <div class="form-grid" id="tr-start">
+            <label>Unit<select name="unit"></select></label>
+            <label>Kind<select name="type"><option value="sale">Transfer on sale of the unit</option><option value="death">Transmission on the death of a member</option></select></label>
+          </div>
+          <div class="form-grid">
+            <label id="tr-from-label">Outgoing member<input type="text" name="from" maxlength="160"></label>
+            <label id="tr-to-label">New member(s)<input type="text" name="to" maxlength="200"></label>
+            <label id="tr-date-label">Date of the sale deed<input type="date" name="eventDate"></label>
+            <label class="tr-sale">Registration no. of the deed<input type="text" name="deedNo" maxlength="60"></label>
+            <label class="tr-sale">Possession handed over on<input type="date" name="possessionDate"></label>
+            <label>Share certificate no.<input type="text" name="cert" maxlength="30"></label>
+          </div>
+          <h3>Documents</h3>
+          <div class="table-scroll"><table class="tr-items">
+            <thead><tr><th>Document</th><th>Received on</th><th>Not needed</th><th>Scan</th><th>Format</th></tr></thead>
+            <tbody id="tr-items"></tbody>
+          </table></div>
+          <h3>Decision</h3>
+          <div class="form-grid">
+            <label>Committee resolution on<input type="date" name="resolutionOn"></label>
+            <label>Resolution no. / meeting<input type="text" name="resolutionRef" maxlength="80"></label>
+            <label>Share certificate endorsed on<input type="date" name="endorsedOn"></label>
+            <label>New share certificate no. <span class="muted">(if a new one is issued)</span><input type="text" name="newCert" maxlength="30"></label>
+          </div>
+          <label>Notes<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+          <p class="small-note" id="tr-progress"></p>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" id="tr-save">Save</button>
+            <button class="btn" type="button" id="tr-complete">Save and mark completed</button>
+            <button class="btn btn-danger" type="button" id="tr-cancel-case">Cancel this transfer</button>
+            <button class="btn" type="button" data-close>Close</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <section class="tab" data-tab="library" hidden>
+      <h1>Rules, GRs and forms library</h1>
+      <p class="muted">Acts, Rules, bye-laws, Government Resolutions, circulars, judgments, statutory forms and application formats, kept in the Society’s Google Drive (<em>Library › category</em>). Entries marked <strong>public</strong> are listed to everyone on the website’s <em>Library</em> page; members and the team see all of them and open the Society’s copies. The words inside each PDF are read when it is added, so the search finds documents by what they say (scanned pages have no words: add keywords).</p>
+
+      <details class="mt" id="libset-box">
+        <summary>Add the bye-law forms (appendices) in one go</summary>
+        <p class="small-note">Choose the PDF files of the model bye-law forms (named like <em>appendix-15.pdf</em>, <em>appendix-20-1.pdf</em>, <em>model-bye-laws.pdf</em>). Each one recognised is added with its title, form number, the bye-law or rule it is under, who signs it, stamp paper and a short note on what it is for, which members see on the Library page, on their page and in the membership transfer lists. Files already in the library are skipped.</p>
+        <label>The files<input type="file" id="libset-files" accept=".pdf,application/pdf" multiple></label>
+        <div class="table-scroll"><table class="libset-table"><thead><tr><th>File</th><th>Form</th><th>Under</th><th></th></tr></thead><tbody id="libset-rows"></tbody></table></div>
+        <label class="check"><input type="checkbox" id="libset-public" checked> Public: list them to everyone on the website’s Library page (they are standard formats; opening the Society’s copies still needs a member sign-in)</label>
+        <p class="small-note" id="libset-progress" aria-live="polite"></p>
+        <p class="form-msg" id="libset-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="button" id="libset-add" disabled>Add the forms</button></div>
+      </details>
+
+      <form id="lib-form" class="form wide-form lib-form" novalidate>
+        <h2 id="lib-form-title">Add a document</h2>
+        <fieldset class="lib-source">
+          <legend>The document</legend>
+          <label class="check"><input type="radio" name="source" value="file" checked> A file from this phone or computer</label>
+          <label class="check"><input type="radio" name="source" value="link"> Save a copy from its official web address</label>
+          <label class="check" id="lib-keep-wrap" hidden><input type="radio" name="source" value="keep"> Keep the present file</label>
+          <label id="lib-file-wrap">File (PDF, Word, Excel, text or photo; up to 30 MB)<input type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.odt,.txt,image/*"></label>
+          <label id="lib-url-wrap" hidden>Web address of the PDF<input type="url" name="url" placeholder="https://sahakarayukta.maharashtra.gov.in/…/mah_coop_society_rules_1961.pdf"></label>
+        </fieldset>
+        <div class="form-grid">
+          <label>Title<input type="text" name="title" maxlength="300" required placeholder="Maharashtra Co-operative Societies Rules, 1961"></label>
+          <label>Category<select name="category"></select></label>
+          <label>Issued by <span class="muted">(optional)</span><input type="text" name="issuer" maxlength="120" list="lib-issuers" placeholder="Co-operation Department, Government of Maharashtra"></label>
+          <label>Number / reference <span class="muted">(optional)</span><input type="text" name="number" maxlength="120" placeholder="GR No. सगृयो-2019/प्र.क्र.25/7-स"></label>
+          <label>Date <span class="muted">(optional)</span><input type="date" name="date"></label>
+          <label>Language<select name="lang"></select></label>
+        </div>
+        <label>Keywords <span class="muted">(comma separated; English and Marathi)</span><input type="text" name="keywords" maxlength="500" placeholder="MCS Rules, election, M-20, सहकारी संस्था नियम"></label>
+        <label>What it is about <span class="muted">(optional)</span><textarea name="description" rows="2" maxlength="1000"></textarea></label>
+        <label>Official source <span class="muted">(optional web address, shown to readers)</span><input type="url" name="link" placeholder="https://"></label>
+        <fieldset class="lib-guide">
+          <legend>Guide for members <span class="muted">(for forms: shown with the form on the Library page, the member page and the transfer lists)</span></legend>
+          <div class="form-grid">
+            <label>Bye-law form<select name="formKey"></select></label>
+            <label>Form number<input type="text" name="g_no" maxlength="60" placeholder="Appendix 15"></label>
+            <label>Also known as<input type="text" name="g_aka" maxlength="80" placeholder="Form No. 15"></label>
+            <label>Under (bye-law, section, rule)<input type="text" name="g_law" maxlength="160" placeholder="Bye-law 34; MCS Act, Section 154B-13"></label>
+            <label>Signed by<input type="text" name="g_signedBy" maxlength="120"></label>
+            <label>Stamp paper<input type="text" name="g_stamp" maxlength="120" placeholder="₹100 stamp paper"></label>
+          </div>
+          <label>What it is for, in plain words<textarea name="g_use" rows="2" maxlength="600"></textarea></label>
+          <label>To attach<input type="text" name="g_attach" maxlength="300"></label>
+        </fieldset>
+        <label class="check"><input type="checkbox" name="public" checked> Public: list it to everyone on the website (members and the team always see it)</label>
+        <datalist id="lib-issuers"><option>Co-operation Department, Government of Maharashtra</option><option>Commissioner for Co-operation and Registrar, Pune</option><option>Deputy Registrar, Co-operative Societies, Pune</option><option>Maharashtra State Co-operative Housing Federation</option><option>High Court of Bombay</option><option>Supreme Court of India</option><option>Nyati IRIS CHS (Managing Committee)</option></datalist>
+        <p class="small-note" id="lib-progress" aria-live="polite"></p>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit" id="lib-save">Add to the library</button><button class="btn" type="button" id="lib-cancel" hidden>Cancel</button></div>
+      </form>
+
+      <h2 class="mt">In the library <span class="muted" id="lib-count"></span></h2>
+      <div class="filter-row">
+        <label>Search<input type="search" id="lib-q" placeholder="Title, number, keyword or words inside"></label>
+        <label>Category<select id="lib-cat"><option value="">All</option></select></label>
+        <label class="check"><input type="checkbox" id="lib-show-removed"> Show removed</label>
+      </div>
+      <div class="lib-bulk" id="lib-bulk">
+        <span id="lib-picked">Tick documents to move them to another category or change who sees them.</span>
+        <label>Move to<select id="lib-move-cat"></select></label>
+        <button class="btn btn-small" type="button" id="lib-move" disabled>Move</button>
+        <button class="btn btn-small" type="button" id="lib-make-public" disabled>Make public</button>
+        <button class="btn btn-small" type="button" id="lib-make-private" disabled>Make private</button>
+      </div>
+      <div class="table-scroll"><table class="lib-table">
+        <thead><tr><th><input type="checkbox" id="lib-all" aria-label="Tick all shown"></th><th>Document</th><th>Category</th><th>Date</th><th>Text</th><th></th></tr></thead>
+        <tbody id="lib-rows"></tbody>
+      </table></div>
+      <p class="form-msg" id="lib-msg" role="status"></p>
+    </section>
+
+    <section class="tab" data-tab="letters" hidden>
+      <h1>Correspondence</h1>
+      <p class="muted">The Society’s inward and outward register: letters and documents received from and sent to the DDR / Registrar, PMC, MSEDCL, banks, police, other societies, contractors and AMC vendors, advocates, members and others. Each gets a number (IN/2026-27/0001, OUT/2026-27/0001); scans are kept in the Society’s Google Drive under <em>Correspondence › year › Inward / Outward</em>.</p>
+      <div class="form-actions" data-perm="correspondence">
+        <button class="btn btn-primary" type="button" data-cr-new="in">Record a letter received</button>
+        <button class="btn btn-primary" type="button" data-cr-new="out">Record a letter sent</button>
+      </div>
+      <dl class="dues-summary cr-cards" id="cr-cards"></dl>
+      <div class="grid-tools">
+        <label class="inline-label">Year<select id="cr-fy"></select></label>
+        <label class="inline-label">Register<select id="cr-dir"><option value="">Inward and outward</option><option value="in">Inward (received)</option><option value="out">Outward (sent)</option></select></label>
+        <label class="inline-label">With<select id="cr-party"><option value="">Everyone</option></select></label>
+        <label class="inline-label">Status<select id="cr-status"><option value="">Any</option><option value="open">Waiting for reply / action</option><option value="replied">Replied</option><option value="closed">Closed</option><option value="noAction">No action needed</option></select></label>
+        <label class="inline-label">Search<input type="search" id="cr-q" placeholder="Subject, name, reference…"></label>
+        <button class="btn" type="button" id="cr-csv">Download register (CSV)</button>
+      </div>
+      <div class="table-scroll"><table class="cr-table"><thead><tr><th>No.</th><th>Date</th><th>From / to</th><th>Subject</th><th>Reference</th><th>Scans</th><th>Status</th><th></th></tr></thead><tbody id="cr-rows"></tbody></table></div>
+      <p class="form-msg" id="cr-msg" role="alert"></p>
+
+      <dialog id="cr-dialog">
+        <form id="cr-form" class="form" novalidate>
+          <h2 id="cr-title">Record a letter</h2>
+          <div class="cr-grid">
+            <label>Date of letter / document<input type="date" name="date" required></label>
+            <label id="cr-recd-wrap">Received on<input type="date" name="received"></label>
+            <label>Type of organisation / person<select name="partyType" required></select></label>
+            <label id="cr-party-label">From (name of office or person)<input type="text" name="party" maxlength="160" required list="cr-parties"></label>
+            <label class="wide">Subject<input type="text" name="subject" maxlength="200" required></label>
+            <label>Their / our reference no.<input type="text" name="reference" maxlength="80" placeholder="e.g. DDR/PNA-4/HSG/1234/2026"></label>
+            <label>How<select name="mode"><option>By hand</option><option>Post</option><option>Registered post / AD</option><option>Speed post / courier</option><option>Email</option><option>WhatsApp</option><option>Online portal</option></select></label>
+            <label>About a unit (optional)<select name="unitId"></select></label>
+            <label>In reply to (optional)<select name="replyTo"></select></label>
+            <label>Status<select name="status"><option value="open">Waiting for reply / action</option><option value="replied">Replied</option><option value="closed">Closed</option><option value="noAction">No action needed</option></select></label>
+            <label>Reply / action due by<input type="date" name="dueBy"></label>
+            <label class="wide">Summary and action taken<textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+          </div>
+          <fieldset class="rec-files">
+            <legend>Scans</legend>
+            <ul class="rec-file-list" id="cr-file-list"></ul>
+            <label>Add PDF or photos<input type="file" id="cr-file-input" accept="application/pdf,image/*" multiple></label>
+            <p class="muted small-note" id="cr-files-note"></p>
+          </fieldset>
+          <datalist id="cr-parties"></datalist>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button><button class="btn" type="button" id="cr-cancel">Cancel</button></div>
+        </form>
+      </dialog>
+
+      <dialog id="crdoc-dialog">
+        <div class="form">
+          <h2 id="crdoc-title">Scan</h2>
+          <div id="crdoc-body" class="ufdoc-body">Loading…</div>
+          <div class="form-actions"><button class="btn btn-primary" type="button" id="crdoc-save">Save / open</button><button class="btn" type="button" id="crdoc-close">Close</button></div>
+        </div>
+      </dialog>
+    </section>
+
+    <!-- MEMBERS -->
+    <section class="tab" data-tab="members" hidden>
+      <h1>Member access</h1>
+      <div class="callout notify-box" id="member-notice" hidden></div>
+      <section class="callout ar-box" id="ar-box" aria-labelledby="ar-title">
+        <h2 id="ar-title">Applications to view the Society’s accounts <span class="count" id="ar-count"></span></h2>
+        <p class="small-note">Members apply from their portal page; the application is emailed to the Society. The <strong>Chairman, Treasurer or Accountant</strong> decides it, and the member is emailed the decision. Under Section 32 of the MCS Act 1960 (and model bye-law 23) a member may inspect the Society’s books and records and get copies on paying the fees: refuse only with a reason, for example that the applicant is not a member of the Society. Other units’ maintenance amounts are not a member’s right under Section 32; give them only where the committee has decided to.</p>
+        <p class="small-note" id="ar-who"></p>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Applied on</th><th>Member</th><th>Asked to see</th><th>Purpose</th><th></th></tr></thead>
+          <tbody id="ar-rows"></tbody>
+        </table></div>
+        <details class="mt-sm" id="ar-done-box"><summary>Decided applications <span class="muted" id="ar-done-count"></span></summary>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Applied on</th><th>Member</th><th>Asked to see</th><th>Decision</th></tr></thead>
+            <tbody id="ar-done"></tbody>
+          </table></div>
+        </details>
+        <p class="form-msg" id="ar-msg" role="status"></p>
+      </section>
+      <dialog id="ar-dialog">
+        <form id="ar-form" class="form" method="dialog" novalidate>
+          <h2 id="ar-dialog-title">Application</h2>
+          <p class="muted small-note" id="ar-dialog-sub"></p>
+          <p id="ar-dialog-purpose"></p>
+          <fieldset class="ar-grant"><legend>Give access to</legend>
+            <label class="check"><input type="checkbox" name="grant" value="accounts"> The Society’s audited accounts and documents</label>
+            <label class="check"><input type="checkbox" name="grant" value="allDues"> Maintenance amounts of all units</label>
+          </fieldset>
+          <label>Audited accounts and documents visible<select name="until">
+            <option value="">Until the committee withdraws it</option>
+            <option value="fy">Until 31 March (end of this financial year)</option>
+            <option value="90">For 3 months</option>
+            <option value="30">For 30 days</option>
+            <option value="date">Until a date…</option></select></label>
+          <label id="ar-date-wrap" hidden>Date<input type="date" name="date"></label>
+          <label>Reason or note <span class="muted">(the member sees this; needed when not approving)</span><textarea name="reason" rows="2" maxlength="300"></textarea></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="button" id="ar-approve">Approve</button>
+            <button class="btn btn-danger" type="button" id="ar-reject">Not approve</button>
+            <button class="btn" type="button" data-close>Close</button>
+          </div>
+        </form>
+      </dialog>
+      <details class="callout ma-box" id="ma-box">
+        <summary><strong>Member and tenant agreements</strong> <span id="ma-status" class="muted"></span></summary>
+        <p>Every approved member (new and existing) must accept the current version before using the portal. The accepted copy is saved as a PDF in the unit’s folder in the Society’s Google Drive (<em>Units › building › flat › Agreements</em>) and emailed to the member with a copy to the Society. Publishing a new version asks everyone to accept again at their next visit.</p>
+        <p class="callout warn-note"><strong>Before publishing:</strong> the text below is a draft prepared with the Maharashtra Co-operative Societies Act, 1960, the Rules and the model bye-laws in mind. Have it checked by the Society’s advocate, adjust it to the Society’s registered bye-laws, and adopt it by a Managing Committee resolution.</p>
+        <div class="ma-which" role="radiogroup" aria-label="Which agreement">
+          <label class="check"><input type="radio" name="ma-which" value="member" checked> <strong>Member agreement</strong> — owners, joint owners, family, caretakers</label>
+          <label class="check"><input type="radio" name="ma-which" value="tenant"> <strong>Tenant agreement</strong> — tenants and licensees (rent agreement, renewal, occupants, conduct, parking, damage)</label>
+          <p class="muted small-note" id="ma-which-note"></p>
+        </div>
+        <form id="ma-edit" class="form" novalidate data-committee>
+          <label>Title<input type="text" name="title" maxlength="140" required></label>
+          <label>Introduction (blank line between paragraphs)<textarea name="intro" rows="5"></textarea></label>
+          <label>Sections: a line starting with ## is a heading; every other line is a clause<textarea name="body" rows="18" class="mono"></textarea></label>
+          <label>Closing statement<textarea name="closing" rows="3"></textarea></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn" type="button" id="ma-preview">Preview</button>
+            <button class="btn btn-primary" type="submit" id="ma-publish">Publish</button>
+            <button class="btn" type="button" id="ma-reset">Start again from the draft</button>
+            <button class="btn" type="button" id="ma-dues">Add the section on dues of the unit (arrears, earlier NOC, 10-day reconciliation)</button>
+            <button class="btn" type="button" id="ma-conv">Add the Deemed Conveyance contribution undertaking…</button>
+          </div>
+        </form>
+        <fieldset class="ma-conv" id="ma-conv-box" hidden>
+          <legend>Deemed Conveyance contribution — figures for the undertaking</legend>
+          <div class="form-grid">
+            <label>Legal firm<input type="text" id="mc-firm" maxlength="120"></label>
+            <label>File no.<input type="text" id="mc-file" maxlength="40"></label>
+            <label>Work order date<input type="date" id="mc-date"></label>
+            <label>Total expected cost (₹)<input type="number" id="mc-total" min="0" step="1"></label>
+            <label>Paid with the work order (%)<input type="number" id="mc-adv" min="0" max="100" step="1"></label>
+            <label>Remaining instalments (number)<input type="number" id="mc-n" min="0" max="12" step="1"></label>
+            <label>Each instalment (%)<input type="number" id="mc-ip" min="0" max="100" step="1"></label>
+            <label>Expected days from the work order<input type="number" id="mc-days" min="0" step="1"></label>
+            <label>Units sharing the cost<input type="number" id="mc-units" min="0" step="1"></label>
+            <label>Share per unit (₹)<input type="number" id="mc-share" min="0" step="1"></label>
+          </div>
+          <p class="muted small-note" id="mc-note"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="button" id="mc-insert">Put the undertaking into the text</button> <button class="btn" type="button" id="mc-cancel">Close</button></div>
+        </fieldset>
+        <article class="agreement-doc" id="ma-preview-doc" hidden></article>
+        <h3 class="mt-sm">Not accepted yet</h3>
+        <div class="table-scroll"><table><thead><tr><th>Unit</th><th>Name</th><th>Email</th><th>Accepted</th></tr></thead><tbody id="ma-pending"></tbody></table></div>
+      </details>
+      <!-- 3.40: every acceptance, kept for good, with the archive to download -->
+      <details class="callout ag-archive" id="ag-box" data-perm="committee">
+        <summary><strong>Signed agreements archive</strong> <span id="ag-status" class="muted"></span></summary>
+        <p>Every agreement accepted on the portal — member and tenant agreements, staff agreements and committee undertakings — with the full text as accepted and the record of acceptance. They are kept for good: nobody can change or delete them, also when a person’s access is later suspended or removed (shown under <em>Account today</em>).</p>
+        <form class="filters" id="ag-filters" onsubmit="return false">
+          <label>Agreement<select id="ag-kind"><option value="">All</option><option value="member">Member agreements</option><option value="tenant">Tenant agreements</option><option value="staff">Staff agreements</option><option value="committee">Committee undertakings</option></select></label>
+          <label>Account today<select id="ag-state"><option value="">Any</option><option value="active">Active</option><option value="gone">Suspended, removed or ended</option></select></label>
+          <label>Search<input type="search" id="ag-q" placeholder="name, unit, email…"></label>
+        </form>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="button" id="ag-zip">Download the archive (.zip)</button>
+          <span class="muted small-note">A copy is also saved in the Society’s Google Drive and emailed to the Society’s address.</span>
+        </div>
+        <p class="form-msg" id="ag-msg" role="alert"></p>
+        <div class="table-wrap"><table class="data ag-table"><thead><tr><th>Accepted on</th><th>Agreement</th><th>Name (signed as)</th><th>Unit / role</th><th>Email</th><th>Account today</th><th>PDF / email</th><th></th></tr></thead>
+          <tbody id="ag-rows"><tr><td colspan="8" class="empty">Open to load.</td></tr></tbody></table></div>
+      </details>
+      <h2>Requests waiting</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Unit</th><th>Name</th><th>Mobile</th><th>Email</th><th>Requested</th><th></th></tr></thead>
+        <tbody id="pending-rows"></tbody>
+      </table></div>
+      <h2 class="mt">Approved members</h2>
+      <div class="callout warn-note" id="ma-mail-note" hidden></div>
+      <p class="form-msg" id="ma-send-msg" role="status"></p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Unit</th><th>Name</th><th>Can see</th><th>Mobile</th><th>Email</th><th>Agreement</th><th></th></tr></thead>
+        <tbody id="approved-rows"></tbody>
+      </table></div>
+
+      <section class="prereg-box" id="prereg-box" aria-labelledby="prereg-title">
+        <h2 class="mt" id="prereg-title">Pre-register members by email</h2>
+        <p class="muted small-note">For owners, family members and tenants whose email is in the Society’s records but who haven’t registered themselves. Enter their details here; when they first sign in on the member page with Google using <strong>that email</strong>, they only confirm their mobile number and accept the member portal agreement, with no waiting for approval. The email must be a Google account (Gmail, or another address registered with Google). Send them the invitation by WhatsApp or email from the list.</p>
+        <form id="prereg-form" class="form wide-form" novalidate>
+          <div class="form-grid">
+            <label>Unit<select name="unit" required></select></label>
+            <label>Name<input type="text" name="name" maxlength="120" required></label>
+            <label>As<select name="relation"></select></label>
+            <label>Email (their Google account)<input type="email" name="email" maxlength="120" required autocomplete="off"></label>
+            <label>Mobile <span class="muted">(optional; they confirm it)</span><input type="tel" name="mobile" maxlength="18" inputmode="tel"></label>
+            <label>Unit account<select name="access"><option value="full">Sees the unit’s bills, receipts and balance</option><option value="basic">Doesn’t see the unit account</option></select></label>
+          </div>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Pre-register</button></div>
+        </form>
+        <div class="table-scroll"><table class="prereg-table">
+          <thead><tr><th>Email</th><th>Unit</th><th>Name</th><th>Status</th><th>Invitation</th><th></th></tr></thead>
+          <tbody id="prereg-rows"></tbody>
+        </table></div>
+        <p class="form-msg" id="prereg-msg" role="status"></p>
+      </section>
+
+      <section class="rm-box" id="rm-box">
+        <h2 class="mt">Reminders and invitations</h2>
+        <p class="muted">Remind registered members who haven’t accepted the portal agreement or don’t visit, and invite owners and tenants whose mobile or email is in their unit file but who haven’t registered. Each reminder sent is recorded below.</p>
+        <div class="rm-tabs" role="tablist">
+          <button class="rm-tab" type="button" role="tab" data-rm="agreement">Agreement not accepted <span class="count" data-rm-count="agreement"></span></button>
+          <button class="rm-tab" type="button" role="tab" data-rm="visit">Not visiting <span class="count" data-rm-count="visit"></span></button>
+          <button class="rm-tab" type="button" role="tab" data-rm="invite">Not registered <span class="count" data-rm-count="invite"></span></button>
+        </div>
+        <div class="filter-row rm-opts">
+          <label id="rm-days-wrap">Not visited for<select id="rm-days"><option value="30">30 days or more</option><option value="60" selected>60 days or more</option><option value="90">90 days or more</option><option value="180">6 months or more</option></select></label>
+          <label class="check" id="rm-skip-wrap"><input type="checkbox" id="rm-skip-registered" checked> Leave out units where someone is already approved</label>
+          <label id="rm-gap-wrap">Don’t remind again within<select id="rm-gap"><option value="0">(show everyone)</option><option value="7" selected>7 days</option><option value="15">15 days</option><option value="30">30 days</option></select></label>
+        </div>
+        <p class="small-note" id="rm-note"></p>
+        <details class="rm-template">
+          <summary>Message wording</summary>
+          <form id="rm-tpl" class="form" novalidate>
+            <label>Subject<input type="text" name="subject" maxlength="200"></label>
+            <label>Message<textarea name="body" rows="9"></textarea></label>
+            <p class="small-note">Filled in for each person: {name} first name, {fullname}, {unit}, {email}, {mobile}, {link} the portal’s address, {sign} your name and the committee.</p>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions"><button class="btn" type="submit" data-committee>Save this wording</button><button class="btn" type="button" id="rm-tpl-reset">Standard wording</button><button class="btn" type="button" id="rm-copy">Copy for a WhatsApp group</button></div>
+          </form>
+        </details>
+        <div class="table-scroll"><table class="rm-table">
+          <thead><tr><th><input type="checkbox" id="rm-all" aria-label="Select all with email"></th><th>Unit</th><th>Name</th><th>Contact</th><th>Status</th><th>Last reminded</th><th>Send</th></tr></thead>
+          <tbody id="rm-rows"></tbody>
+        </table></div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="button" id="rm-send">Email the selected from the Society’s account</button>
+          <button class="btn" type="button" id="rm-prereg-all" hidden>Pre-register everyone listed with an email</button>
+          <span class="small-note" id="rm-send-note"></span>
+        </div>
+        <p class="form-msg" id="rm-msg" role="status"></p>
+      </section>
+
+      <div class="section-head mt">
+        <h2>Rejected and removed</h2>
+        <button class="btn btn-small" type="button" id="rejected-csv">Export CSV</button>
+      </div>
+      <p class="muted small-note">Kept for the record. Open one to correct details, add a reason, or move it back to waiting or approved.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Unit</th><th>Name</th><th>Mobile</th><th>Email</th><th>Requested</th><th>Decision</th><th>Reason</th><th></th></tr></thead>
+        <tbody id="rejected-rows"></tbody>
+      </table></div>
+
+      <div class="section-head mt">
+        <h2>Tried but never registered</h2>
+      </div>
+      <p class="muted small-note">People in the sign-in history with no request, member record or staff login: they pressed <em>Sign in</em> before registering, or filled in the registration form and then closed Google sign-in (their name, unit and mobile are shown). Send them the steps.</p>
+      <div class="table-scroll"><table class="stray-table">
+        <thead><tr><th>Who</th><th class="num">Tries</th><th>Last try</th><th>What happened</th><th></th></tr></thead>
+        <tbody id="stray-rows"></tbody>
+      </table></div>
+
+      <div class="section-head mt">
+        <h2>Sign-in history</h2>
+        <button class="btn btn-small" type="button" id="signin-csv">Export CSV</button>
+      </div>
+      <p class="muted small-note">Every attempt to sign in or register, on the website and in the app, including ones that failed or were closed.</p>
+      <div class="filter-row" id="signin-filters">
+        <label>Period<select id="si-days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">Everything loaded</option></select></label>
+        <label>Result<select id="si-result"><option value="">All</option><option value="failed">Failed</option><option value="cancelled">Closed</option><option value="ok">Signed in</option></select></label>
+        <label>How<select id="si-method"><option value="">All</option><option value="google">Google</option><option value="password">Email and password</option><option value="register">Registration</option><option value="reset">Password reset</option></select></label>
+        <label>Where<select id="si-where"><option value="">Website and app</option><option value="app">App</option><option value="web">Website</option></select></label>
+      </div>
+      <div class="si-summary" id="si-summary"></div>
+      <div id="si-problems"></div>
+      <div class="table-scroll"><table class="signin-table">
+        <thead><tr><th class="si-check" hidden><input type="checkbox" id="si-all" aria-label="Select all shown"></th><th>When</th><th>Who</th><th>How</th><th>Where</th><th>Result</th><th>Details</th></tr></thead>
+        <tbody id="signin-rows"></tbody>
+      </table></div>
+      <div class="form-actions" id="si-delete-bar" hidden>
+        <button class="btn btn-small btn-danger" type="button" id="si-delete" disabled>Delete selected</button>
+        <span class="muted small-note">Committee only: for test entries. Deleted entries can't be brought back.</span>
+      </div>
+      <p class="muted small-note" id="si-foot"></p>
+
+      <dialog id="member-dialog">
+        <form id="member-form" class="form" method="dialog" novalidate>
+          <h2 id="member-dialog-title">Member request</h2>
+          <p class="muted small-note" id="member-dialog-sub"></p>
+          <label>Name<input name="name" required maxlength="120"></label>
+          <label>Unit<select name="unit" id="md-unit"></select></label>
+          <label>Relation to the unit<select name="relation">
+            <option value="owner">Owner</option><option value="jointOwner">Joint owner</option><option value="family">Family member of the owner</option>
+            <option value="tenant">Tenant</option><option value="caretaker">Caretaker / agent</option></select></label>
+          <label>Unit account<select name="access">
+            <option value="full">Sees the unit’s bills, receipts and balance</option>
+            <option value="basic">Doesn’t see the unit account (for example a caretaker)</option></select></label>
+          <fieldset class="ar-grant" id="md-view"><legend>Beyond their own unit <span class="muted" id="md-view-note"></span></legend>
+            <label class="check"><input type="checkbox" name="seeAllDues"> Maintenance amounts of all units</label>
+            <label class="check"><input type="checkbox" name="societyAccounts"> The Society’s audited accounts and documents</label>
+            <label>until <span class="muted">(blank: until withdrawn)</span><input type="date" name="accountsUntil"></label>
+          </fieldset>
+          <label>Mobile<input name="mobile" inputmode="numeric" maxlength="14"></label>
+          <label>Email<input name="email" readonly></label>
+          <label>Status<select name="status"><option value="pending">Waiting for approval</option><option value="approved">Approved</option><option value="rejected">Rejected / removed</option></select></label>
+          <label>Reason <span class="muted">(the member sees this)</span><textarea name="reason" rows="2" maxlength="300"></textarea></label>
+          <label>Note for the history <span class="muted">(committee only)</span><textarea name="note" rows="2" maxlength="300"></textarea></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" id="member-save">Save</button>
+            <button class="btn" type="button" data-close>Close</button>
+            <button class="btn btn-danger" type="button" id="member-delete" hidden title="For test or mistaken records: removes the record and its history">Delete permanently</button>
+          </div>
+          <h3 class="mt-sm">History</h3>
+          <ul class="history-list" id="member-history"></ul>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- WEBSITE -->
+    <section class="tab" data-tab="website" hidden>
+      <h1>Website</h1>
+      <p class="muted">Maintenance dues on the website update by themselves whenever a bill, payment or correction is saved. Use this page for notices and contact details.</p>
+
+      <div class="callout so-box" id="so-box">
+        <h2>Pause the website (emergency)</h2>
+        <p class="small-note">Everyone who opens the website or the app — visitors and members — sees a “website under maintenance” page instead, in English and Marathi. Nothing is deleted or changed, the monthly bills and backups carry on, and this accounts page keeps working for the committee and staff. Signed-in committee and staff still see the website, with a red bar. Resume it here when the work is done.</p>
+        <p class="so-state" id="so-state" aria-live="polite"></p>
+        <form id="so-form" class="form" novalidate>
+          <div class="form-grid">
+            <label>Heading<input type="text" name="title" maxlength="120"></label>
+            <label>Expected back by <span class="muted">(optional)</span><input type="date" name="until"></label>
+          </div>
+          <label>Message<textarea name="message" rows="2" maxlength="600"></textarea></label>
+          <label>Heading in Marathi<input type="text" name="titleMr" maxlength="120" lang="mr"></label>
+          <label>Message in Marathi<textarea name="messageMr" rows="2" maxlength="600" lang="mr"></textarea></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-danger" type="submit" id="so-pause">Pause the website now</button>
+            <button class="btn btn-primary" type="button" id="so-resume" hidden>Resume the website</button>
+            <a class="btn" href="index.html" target="_blank" rel="noopener">Open the website</a>
+          </div>
+        </form>
+      </div>
+
+      <h2>Notices</h2>
+      <form id="notice-form" class="form" novalidate>
+        <label>Date<input type="date" name="date" required></label>
+        <label>Title<input type="text" name="title" required></label>
+        <label>Short summary (shown on the home page)<input type="text" name="summary" required></label>
+        <label>Full text<textarea name="body" rows="10" required aria-describedby="notice-hint"></textarea></label>
+        <label>Attachments <span class="muted">(optional: up to 3 PDF, JPEG or PNG files, each under 5 MB; anyone reading the notice can open them)</span><input type="file" name="files" multiple accept="application/pdf,.pdf,image/jpeg,image/png"></label>
+        <p class="muted small-note" id="notice-hint">Leave a blank line between paragraphs. Start a line with • or - for a bullet point, or with 1. 2. 3. for numbered steps. Other lines stay on their own line, for example bank details. The notice's date is highlighted on the calendar on the Notices page.</p>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Publish notice</button></div>
+      </form>
+      <div id="notice-admin-list" class="mt"></div>
+
+      <h2 class="mt">Look of the website</h2>
+      <form id="look-form" class="form" novalidate>
+        <fieldset class="charges"><legend>The Society’s colour</legend>
+          <div class="theme-picks" id="theme-picks"></div>
+          <p class="small-note">Changes the colour of buttons, links and the bar at the top of every page, for the website, the member pages and this accounts page. It is used with each visitor’s own Display choice (Automatic, Light or Dark); visitors who chose Warm paper, Green or High contrast keep their own.</p>
+        </fieldset>
+        <fieldset class="charges"><legend>Message banner</legend>
+          <label class="check"><input type="checkbox" name="on"> Show a message on every page of the website</label>
+          <label>Message<input type="text" name="text" maxlength="240" placeholder="e.g. This website is under development. Figures may change until it is formally launched."></label>
+          <div class="form-grid">
+            <label>Kind<select name="tone"><option value="info">Information (theme colour)</option><option value="warn">Important (amber)</option><option value="urgent">Urgent (red, can’t be hidden)</option></select></label>
+            <label>Where<select name="place"><option value="top">Top of the page (header)</option><option value="bottom">Bottom of the screen (footer bar)</option></select></label>
+            <label>Show until <span class="muted">(optional, last day)</span><input type="date" name="until"></label>
+          </div>
+          <div class="form-grid">
+            <label>Link <span class="muted">(optional)</span><input type="text" name="link" placeholder="#notices or https://…"></label>
+            <label>Link text<input type="text" name="linkText" maxlength="40" placeholder="Read more"></label>
+          </div>
+          <label class="check"><input type="checkbox" name="onAccounts"> Also show it on this accounts page</label>
+        </fieldset>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save look and banner</button></div>
+      </form>
+
+      <h2 class="mt">Shown on the website and member pages</h2>
+      <form id="show-form" class="form" novalidate>
+        <p class="muted">Untick to hide. Hidden until you tick them.</p>
+        <label class="check"><input type="checkbox" name="committee"> <span><strong>Committee page</strong> (“Managing committee”: names, units and phone numbers of the committee, for everyone who opens the website)</span></label>
+        <label class="check"><input type="checkbox" name="auditCommittee"> <span><strong>Managing committee in the audited accounts</strong> (each year’s committee, on the member page of members allowed to see the Society’s accounts)</span></label>
+        <label class="check"><input type="checkbox" name="allDuesOption"> <span><strong>“Maintenance amounts of all units”</strong> as something members can apply to see (member page → Society accounts). Members already given it keep it; change that in Members.</span></label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button></div>
+      </form>
+
+      <h2 class="mt">Committee and contact</h2>
+      <form id="contact-form" class="form" novalidate>
+        <p class="muted">Shown on the website’s Committee page in this order (when the Committee page is shown, above). This list is for the website only; to give someone access to the accounts, use the Staff tab.</p>
+        <div id="committee-fields"></div>
+        <div class="form-actions"><button class="btn" type="button" id="committee-add">Add a person</button></div>
+        <datalist id="committee-roles"><option value="Chairman"><option value="Vice Chairman"><option value="Secretary"><option value="Joint Secretary"><option value="Treasurer"><option value="Member"><option value="Co-opted member"></datalist>
+        <datalist id="committee-units"></datalist>
+        <label>Society contact number (printed on bills)<input type="tel" name="contactNo"></label>
+        <label>Office hours<input type="text" name="hours" placeholder="e.g. Sunday 10 am – 12 noon"></label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save contact details</button></div>
+      </form>
+    </section>
+
+    <!-- STAFF -->
+    <section class="tab" data-tab="staff" hidden>
+      <h1>Staff and access</h1>
+
+      <section class="mc-box" id="mc-box" aria-labelledby="mc-title">
+        <h2 id="mc-title">Managing Committee</h2>
+        <p class="muted small-note">Every committee member sees everything on the portal (they are not in <em>Access by role</em>, which is for staff). <strong>Only the Chairman and the Treasurer operate the accounts</strong> — bills, receipts, corrections, expenses, settings, members, deletions — and decide members’ applications to view the Society’s accounts; the other committee members are read-only, so that every entry has one responsible person. Each committee member accepts the <strong>committee undertaking</strong> at their first sign-in, and must hand the Secretary a bond in <strong>Form M-20</strong> on stamp paper within 15 days of taking office (Rule 58A, MCS Rules 1961); the Secretary keeps the bonds and informs the Registrar within 15 days of the committee’s formation.</p>
+        <div class="table-scroll"><table class="mc-table">
+          <thead><tr><th>Name</th><th>Post</th><th>In office</th><th>Undertaking</th><th>M-20 bond</th><th></th></tr></thead>
+          <tbody id="mc-rows"></tbody>
+        </table></div>
+        <details class="mt-sm" id="mc-past-box"><summary>Past committee members <span class="muted" id="mc-past-count"></span></summary>
+          <div class="table-scroll"><table><thead><tr><th>Name</th><th>Post</th><th>In office</th><th>M-20 bond</th><th></th></tr></thead><tbody id="mc-past"></tbody></table></div>
+        </details>
+        <p class="form-msg" id="mc-msg" role="status"></p>
+
+        <h3 class="mt-sm">Make a member a committee member</h3>
+        <form id="mc-form" class="form wide-form" novalidate>
+          <div class="form-grid">
+            <label>Approved member<select name="uid" required></select></label>
+            <label>Post<select name="post"></select></label>
+            <label>Took office on<input type="date" name="from" required></label>
+            <label>Term ends <span class="muted">(blank: not set)</span><input type="date" name="to"></label>
+          </div>
+          <label class="check"><input type="checkbox" name="site" checked> Also show them on the website’s Committee page</label>
+          <p class="small-note">They sign in to this accounts page with the same Gmail they use on the member page, accept the committee undertaking, and get committee access. Their M-20 bond is due within 15 days of the date they took office.</p>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Make committee member</button></div>
+        </form>
+
+        <h3 class="mt-sm">Informing the Registrar</h3>
+        <form id="mc-reg-form" class="form wide-form" novalidate>
+          <div class="form-grid">
+            <label>Committee formed on<input type="date" name="formedOn"></label>
+            <label>Registrar informed on<input type="date" name="informedOn"></label>
+            <label>Letter reference<input type="text" name="ref" maxlength="80" placeholder="e.g. OUT/2026-27/014"></label>
+            <label>Copy of the letter (with acknowledgement)<input type="file" name="file" accept="image/*,application/pdf"></label>
+          </div>
+          <p class="small-note" id="mc-reg-status"></p>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn" type="submit">Save</button></div>
+        </form>
+
+        <details class="mt-sm">
+          <summary>Committee undertaking: text and acceptances</summary>
+          <p id="und-status" class="muted"></p>
+          <form id="und-edit" class="form wide-form" novalidate>
+            <label>Title<input type="text" name="title"></label>
+            <label>Introduction<textarea name="intro" rows="3"></textarea></label>
+            <label>Undertakings for every committee member (one per line)<textarea name="common" rows="10"></textarea></label>
+            <div id="und-role-texts"></div>
+            <label>Closing<textarea name="closing" rows="2"></textarea></label>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Publish as new version</button></div>
+            <p class="muted small-note">Publishing a new version asks every committee member to read and accept it again at their next sign-in.</p>
+          </form>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Accepted on</th><th>Name signed</th><th>Post</th><th>Version</th><th>Copy</th></tr></thead>
+            <tbody id="und-rows"></tbody>
+          </table></div>
+        </details>
+      </section>
+
+      <dialog id="mc-dialog">
+        <form id="mc-edit" class="form" method="dialog" novalidate>
+          <h2 id="mc-edit-title">Committee member</h2>
+          <label>Post<select name="post"></select></label>
+          <label>Took office on<input type="date" name="from"></label>
+          <label>Term ends<input type="date" name="to"></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Save</button>
+            <button class="btn btn-danger" type="button" id="mc-end">End term…</button>
+            <button class="btn" type="button" data-close>Close</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="m20-dialog">
+        <form id="m20-form" class="form" method="dialog" novalidate>
+          <h2 id="m20-title">M-20 bond</h2>
+          <p class="muted small-note">Rule 58A, MCS Rules 1961: bond in Form M-20 on stamp paper (Maharashtra Stamp Act), executed within 15 days of taking office, kept by the Secretary.</p>
+          <label>Received on<input type="date" name="on" required></label>
+          <label>Stamp paper value (₹)<input type="number" name="stamp" min="0" step="1"></label>
+          <label>Stamp paper / e-stamp no. <span class="muted">(optional)</span><input type="text" name="stampNo" maxlength="60"></label>
+          <label>Scan of the signed bond<input type="file" name="file" accept="image/*,application/pdf"></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button><button class="btn" type="button" data-close>Close</button></div>
+        </form>
+      </dialog>
+
+      <h2 class="mt">Staff</h2>
+      <p class="muted">Give an Accountant, Society Manager or other staff member their own login with only the access they need. Before they can work, they must accept the Commitment, Confidentiality and Work Responsibilities Agreement; their acceptance is recorded with name, date and time. Everything they do is recorded in the accounts under their account.</p>
+
+      <div class="callout notify-box" id="staff-notice" hidden></div>
+      <h2>Requests from staff and officials</h2>
+      <p class="muted small-note">People who registered on the website as a manager, accountant, housekeeping, watchman, auditor or government official. <strong>Approve</strong> gives them access by their role (shown before you confirm, and you can change it); <strong>Reject</strong> asks for a reason.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Name</th><th>Role</th><th>Organisation</th><th>Mobile</th><th>Email</th><th>Requested</th><th></th></tr></thead>
+        <tbody id="staff-request-rows"></tbody>
+      </table></div>
+
+      <h2 class="mt">Add staff</h2>
+      <form id="invite-form" class="form entry-form" novalidate>
+        <label>Full name<input type="text" name="name" required></label>
+        <label>Gmail address (used to sign in)<input type="email" name="email" required></label>
+        <label>Mobile<input type="tel" name="mobile" inputmode="numeric" maxlength="10"></label>
+        <label>Role<select name="role" id="invite-role"></select></label>
+        <fieldset class="charges wide-all"><legend>Access</legend><div class="perm-grid" id="invite-perms"></div></fieldset>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Invite</button></div>
+      </form>
+      <p class="muted small-note">They then open nyatiiris.com/admin.html, choose <strong>Continue with Google</strong> with that Gmail, read and accept the agreement, and start work.</p>
+
+      <h2 class="mt">Committee and staff</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Name</th><th>Role</th><th>Access</th><th>Agreement</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
+        <tbody id="staff-rows"></tbody>
+      </table></div>
+
+      <h2 class="mt">Access by role</h2>
+      <p class="muted small-note">What a new person in each role gets when you approve or invite them: permissions, whether they must accept the staff agreement first, and how long access lasts (0 = until removed). Changing a role here doesn’t change people who already have access: edit them in the list above.</p>
+      <form id="role-policy-form" class="form wide-form" novalidate>
+        <div id="role-policies"></div>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save access by role</button></div>
+      </form>
+
+      <h2 class="mt">Invitations not yet used</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Invited</th><th></th></tr></thead>
+        <tbody id="invite-rows"></tbody>
+      </table></div>
+
+      <h2 class="mt">Agreement</h2>
+      <p id="agreement-status" class="muted"></p>
+      <details class="glossary">
+        <summary>Edit the agreement</summary>
+        <form id="agreement-edit" class="form wide-form" novalidate>
+          <label>Title<input type="text" name="title"></label>
+          <label>Introduction<textarea name="intro" rows="3"></textarea></label>
+          <label>Commitments for all staff (one per line)<textarea name="common" rows="10"></textarea></label>
+          <div id="role-texts"></div>
+          <label>Closing<textarea name="closing" rows="3"></textarea></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Publish as new version</button></div>
+          <p class="muted small-note">Publishing a new version asks every staff member to read and accept it again at their next sign-in.</p>
+        </form>
+      </details>
+
+      <h2 class="mt">Acceptance record</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Accepted on</th><th>Name signed</th><th>Email</th><th>Role</th><th>Version</th></tr></thead>
+        <tbody id="acceptance-rows"></tbody>
+      </table></div>
+
+      <dialog id="staff-dialog">
+        <form id="staff-form" class="form" method="dialog" novalidate>
+          <h2 id="staff-title">Staff</h2>
+          <p class="muted small-note" id="staff-sub"></p>
+          <div class="staff-edit-only">
+          <label>Role<select name="role" id="staff-role"></select></label>
+          <fieldset class="charges"><legend>Access</legend><div class="perm-grid" id="staff-perms"></div></fieldset>
+          <label class="check"><input type="checkbox" name="agreementRequired"> Must accept the staff agreement before working</label>
+          <label>Access until <span class="muted">(leave empty: until removed)</span><input type="date" name="validUntil"></label>
+          <label class="check"><input type="checkbox" name="active"> Access active (untick to suspend)</label>
+          </div>
+          <label class="staff-reject-only" hidden>Reason <span class="muted">(they see this)</span><textarea name="reason" rows="2" maxlength="300"></textarea></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Save</button>
+            <button class="btn" type="button" data-close>Close</button>
+            <button class="btn btn-danger" type="button" id="staff-remove">Remove access</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- EXPENSES (3.7) -->
+    <section class="tab" data-tab="expenses" hidden>
+      <h1>Expenses</h1>
+      <p class="callout" id="exp-not-connected" hidden>Bill storage isn’t connected yet, so bills can’t be added. A committee member connects it once in <strong>Set-up</strong>.</p>
+      <div class="exp-tabs" role="tablist">
+        <button type="button" role="tab" data-pane="add" aria-selected="true">Add expense</button>
+        <button type="button" role="tab" data-pane="list" aria-selected="false">Expenses</button>
+        <button type="button" role="tab" data-pane="staff" aria-selected="false">Staff paybacks</button>
+        <button type="button" role="tab" data-pane="payments" aria-selected="false">Payments made</button>
+        <button type="button" role="tab" data-pane="report" aria-selected="false">Monthly report</button>
+        <button type="button" role="tab" data-pane="setup" aria-selected="false">Set-up</button>
+      </div>
+
+      <div class="exp-pane" data-pane="add">
+        <h2 id="exp-form-title">Add an expense</h2>
+        <form id="exp-form" class="form entry-form" novalidate>
+          <fieldset class="wide-all paid-by" id="exp-mode-row"><legend>The bill is for</legend>
+            <label class="check"><input type="radio" name="itemsMode" value="one" checked> One expense</label>
+            <label class="check"><input type="radio" name="itemsMode" value="many"> Several items on one sheet (e.g. the watchman’s list of expenses)</label>
+          </fieldset>
+          <label class="exp-single">Date spent<input type="date" name="date" required></label>
+          <label class="exp-single">Amount (₹)<input type="number" name="amount" min="1" step="0.01" inputmode="decimal" required></label>
+          <label class="exp-single">Head<select name="category"></select></label>
+          <label id="exp-payee-label">Paid to<input type="text" name="payee" maxlength="120" placeholder="Shop, vendor or person"></label>
+          <label>Bill / invoice no.<input type="text" name="billNo" maxlength="40" placeholder="If any"></label>
+          <label class="wide-all exp-single">What for<textarea name="description" rows="2" maxlength="500" placeholder="e.g. Emergency plumber for Yucca overhead tank leak"></textarea></label>
+          <div class="wide-all exp-multi" id="exp-multi" hidden>
+            <p class="muted small-note">One line for each item on the sheet. Each line becomes its own expense with its own voucher; the sheet’s photo is attached to all of them.</p>
+            <div class="table-scroll"><table class="items-table">
+              <thead><tr><th>Date</th><th>Head</th><th>What for</th><th>Paid to</th><th class="num">Amount (₹)</th><th></th></tr></thead>
+              <tbody id="exp-item-rows"></tbody>
+            </table></div>
+            <div class="form-actions"><button class="btn btn-small" type="button" id="exp-add-item">+ Add a line</button><strong id="exp-items-total"></strong></div>
+          </div>
+          <fieldset class="wide-all paid-by"><legend>Who paid?</legend>
+            <label class="check"><input type="radio" name="paidBy" value="society" checked> The Society (cash box, bank, UPI)</label>
+            <label class="check"><input type="radio" name="paidBy" value="person"> A person from their own money: the Society pays them back</label>
+            <label class="check"><input type="radio" name="paidBy" value="unpaid"> Not paid yet (the vendor will be paid later)</label>
+          </fieldset>
+          <div class="wide-all form-row" id="exp-pay-row">
+            <label>How the Society paid<select name="payMode"></select></label>
+            <label>Reference<input type="text" name="payRef" maxlength="60" placeholder="UPI / transaction / cheque no."></label>
+          </div>
+          <div class="wide-all form-row" id="exp-person-row" hidden>
+            <label>Who paid<input type="text" name="paidByName" maxlength="80" list="exp-people"></label>
+            <label>How they paid<select name="personMode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank">Bank transfer</option></select></label>
+            <datalist id="exp-people"></datalist>
+          </div>
+          <div class="wide-all">
+            <label class="btn btn-primary file-btn">Add bill photo or scan<input type="file" id="exp-pick" accept="image/*,application/pdf" multiple hidden></label>
+            <span class="muted small-note">Photo of the bill (the phone camera is fine) or a PDF. Up to 10 files.</span>
+            <ul class="exp-files" id="exp-files"></ul>
+            <p class="muted small-note" id="exp-files-note"></p>
+          </div>
+          <p class="form-msg wide-all" role="alert"></p>
+          <div class="form-actions wide-all">
+            <button class="btn btn-primary" type="submit">Save expense</button>
+            <button class="btn" type="button" id="exp-cancel-edit" hidden>Cancel correction</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="exp-pane" data-pane="list" hidden>
+        <div class="filter-row">
+          <label>Month<input type="month" id="exp-month" data-empty="All months"></label>
+          <label>Status<select id="exp-status"><option value="">All</option><option value="submitted">Waiting for approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="unpaid">Not paid yet</option></select></label>
+          <label>Paid by<select id="exp-paidby"><option value="">All</option><option value="society">Society</option><option value="person">Own money</option><option value="unpaid">Not paid yet</option></select></label>
+          <label>Search<input type="search" id="exp-search" placeholder="Vendor, head, voucher, reference"></label>
+          <button class="btn btn-small" type="button" id="exp-all-months">All months</button>
+          <button class="btn btn-small" type="button" id="exp-csv">Export CSV</button>
+        </div>
+        <p class="muted small-note" id="exp-total"></p>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Date</th><th>Head · paid to</th><th class="num">Amount</th><th>Payment</th><th>Status</th><th>Added by</th><th></th></tr></thead>
+          <tbody id="exp-rows"></tbody>
+        </table></div>
+      </div>
+
+      <div class="exp-pane" data-pane="staff" hidden>
+        <p class="muted">When staff or a committee member pays from their own money (for example an emergency plumber at night), the bill shows here once approved, until the Society pays them back. Advances given to staff are set against later bills.</p>
+        <div class="form-actions" id="exp-staff-actions"><button class="btn btn-small" type="button" id="exs-new-advance">Give an advance to someone</button></div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Person</th><th class="num">Bills to pay back</th><th class="num">Advance they hold</th><th class="num">Net due to them</th><th></th></tr></thead>
+          <tbody id="exs-rows"></tbody>
+        </table></div>
+        <h3 class="mt-sm">Paybacks and advances</h3>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Date</th><th>Person</th><th>What</th><th class="num">Amount</th><th>Mode</th><th>Bills</th></tr></thead>
+          <tbody id="exs-history"></tbody>
+        </table></div>
+      </div>
+
+      <div class="exp-pane" data-pane="payments" hidden>
+        <p class="muted">All money paid out for expenses in the month (vendors, paybacks, advances), each linked to its vouchers and bill photos.</p>
+        <label class="inline-label">Month<input type="month" id="exp-pay-month"></label>
+        <p class="muted small-note" id="exp-pay-total"></p>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Date</th><th>Type</th><th>Payment</th><th>Mode</th><th class="num">Amount</th><th>Vouchers</th></tr></thead>
+          <tbody id="exp-pay-rows"></tbody>
+        </table></div>
+      </div>
+
+      <div class="exp-pane" data-pane="report" hidden>
+        <form class="filter-row" id="exr-actions" onsubmit="return false">
+          <label>Month<input type="month" id="exr-month"></label>
+          <button class="btn btn-small" type="button" id="exr-print">Print / save PDF</button>
+          <button class="btn btn-small" type="button" id="exr-csv">Export CSV</button>
+          <button class="btn btn-small" type="button" id="exr-drive">Save to Society records</button>
+          <p class="form-msg" role="alert"></p>
+        </form>
+        <div id="exr-body" class="exp-report"></div>
+      </div>
+
+      <div class="exp-pane" data-pane="setup" hidden>
+        <h2>Bill storage</h2>
+        <p class="muted">Bills are kept in the Society’s own Google account, in folders by financial year and month. Install the storage script once in that account (instructions: <code>tools/drive-upload/README.md</code>), then paste its web app address here.</p>
+        <form id="exp-setup" class="form" novalidate>
+          <label>Web app address<input type="url" name="scriptUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Test and connect</button></div>
+        </form>
+      </div>
+
+      <dialog id="exp-dialog" class="wide-dialog">
+        <form id="exd-form" class="form" method="dialog" novalidate>
+          <h2 id="exd-title">Expense</h2>
+          <dl class="facts exd-facts" id="exd-facts"></dl>
+          <div id="exd-sheet" class="exd-sheet" hidden>
+            <h3 id="exd-sheet-total"></h3>
+            <ul id="exd-sheet-list"></ul>
+            <button class="btn btn-primary" type="button" id="exd-approve-all" hidden>Approve all on this sheet</button>
+          </div>
+          <h3>Bill</h3>
+          <div class="exd-files" id="exd-files"></div>
+          <div id="exd-proof-wrap" hidden><h3>Proof of payment</h3><div class="exd-files" id="exd-proofs"></div></div>
+          <div id="exd-lift" class="exd-lift" hidden>
+            <h3>Recover from members’ bills</h3>
+            <p class="muted small-note">Shares this lift expense equally among the units the lift serves and adds it to their maintenance bills (as in Lift → Lift expenses), linked to this voucher.</p>
+            <div class="form-row">
+              <label>Lift<select name="lr_lift" data-lift-select="all"></select></label>
+              <label>Type<select name="lr_kind"></select></label>
+              <label>From bill month<input type="month" name="lr_start"></label>
+              <label>Monthly instalments<input type="number" name="lr_inst" min="1" max="24" value="1"></label>
+            </div>
+            <p class="muted" id="exd-lift-preview"></p>
+            <button class="btn btn-primary" type="button" id="exd-lift-go">Add to members’ bills</button>
+          </div>
+          <p class="muted small-note" id="exd-own-note" hidden>You added this expense, so another approver must approve it.</p>
+          <label id="exd-reason-row" hidden>Reason for rejecting <span class="muted">(the person who added it sees this)</span><textarea id="exd-reason" rows="2" maxlength="300"></textarea></label>
+          <div class="form-row" id="exd-pay-row" hidden>
+            <label>Paid on<input type="date" id="exd-pay-date"></label>
+            <label>How<select id="exd-pay-mode"></select></label>
+            <label>Reference<input type="text" id="exd-pay-ref" maxlength="60"></label>
+            <label>Proof <span class="muted">(cheque / transfer photo, optional)</span><input type="file" id="exd-pay-proof" accept="image/*,application/pdf"></label>
+          </div>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="button" id="exd-approve">Approve</button>
+            <button class="btn btn-danger" type="button" id="exd-reject">Reject</button>
+            <button class="btn btn-primary" type="button" id="exd-pay">Record payment</button>
+            <button class="btn" type="button" id="exd-edit">Correct</button>
+            <button class="btn btn-danger" type="button" id="exd-delete">Delete</button>
+            <button class="btn" type="button" id="exd-close">Close</button>
+          </div>
+          <h3 class="mt-sm">History</h3>
+          <ul class="history-list" id="exd-history"></ul>
+        </form>
+      </dialog>
+
+      <dialog id="exs-dialog">
+        <form id="exs-form" class="form" novalidate>
+          <h2 id="exs-title">Pay back</h2>
+          <label>Person<input type="text" name="personName" maxlength="80"></label>
+          <div id="exs-items-row"><p class="muted small-note">Bills being paid back:</p><div id="exs-items" class="exs-items"></div></div>
+          <label id="exs-adjust-row">Set against the advance they hold (₹)<input type="number" name="adjust" min="0" step="0.01"></label>
+          <label>Amount paid now (₹)<input type="number" name="amount" min="0" step="0.01"></label>
+          <p class="muted small-note" id="exs-sum"></p>
+          <div class="form-row">
+            <label>Date<input type="date" name="date"></label>
+            <label>How<select name="mode"></select></label>
+            <label>Reference<input type="text" name="ref" maxlength="60"></label>
+          </div>
+          <label>Note<input type="text" name="note" maxlength="300"></label>
+          <label>Proof of payment <span class="muted">(photo of the cheque / transfer screenshot, optional)</span><input type="file" name="proof" accept="image/*,application/pdf"></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button><button class="btn" type="button" id="exs-cancel">Cancel</button></div>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- DIRECTORY (watchman, housekeeping, manager) -->
+    <section class="tab" data-tab="directory" hidden>
+      <h1>Residents directory</h1>
+      <p class="muted">For visitors, deliveries and emergencies: each unit with the name in the Society’s records and the people approved on the website. Keep it confidential: don’t copy, forward or share it.</p>
+      <label class="inline-label">Search<input type="search" id="dir-search" placeholder="Unit, name or mobile" autocomplete="off"></label>
+      <div class="table-scroll"><table class="dir-table">
+        <thead><tr><th>Unit</th><th>Name in Society records</th><th>Registered people</th></tr></thead>
+        <tbody id="dir-rows"></tbody>
+      </table></div>
+    </section>
+
+    <!-- PROFILE -->
+    <section class="tab" data-tab="profile" hidden>
+      <h1>My profile</h1>
+      <dl class="facts" id="profile-facts"></dl>
+      <h2>What I can access and update</h2>
+      <div class="table-scroll"><table><thead><tr><th>Access</th><th>Allowed</th></tr></thead><tbody id="profile-perms"></tbody></table></div>
+      <div id="profile-agreement" class="mt"></div>
+      <h2>My signed agreements</h2>
+      <p class="muted">Everything you have accepted on the portal, as you accepted it. Kept permanently by the Society.</p>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Accepted on</th><th>Agreement</th><th>Version</th><th>Signed as</th><th></th></tr></thead><tbody id="profile-ag-rows"></tbody></table></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <!-- ACTIVITY TRAIL (3.34) -->
+    <section class="tab" data-tab="activity" hidden>
+      <h1>Activity trail</h1>
+      <p class="lede">Every change to money in the accounts, with who made it and when: receipts and cancellations, bills, corrections, charges, interest, unit rates and details, billing settings and year closing. Entries are permanent — nobody can change or delete them from the website. Use it to find a mistake in a unit’s account and put it right.</p>
+      <form class="filters" id="au-filters" onsubmit="return false">
+        <label>Period<select id="au-days"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option><option value="0">Everything loaded</option></select></label>
+        <label>Who<select id="au-who"><option value="">Everyone</option></select></label>
+        <label>Committee / staff<select id="au-kind"><option value="">Both</option><option value="staff">Staff only</option><option value="committee">Committee only</option></select></label>
+        <label>What<select id="au-group"><option value="">Everything</option></select></label>
+        <label>Unit<select id="au-unit"><option value="">All units</option></select></label>
+        <label>Search<input type="search" id="au-q" placeholder="receipt, bill, amount, reason…"></label>
+      </form>
+      <dl class="dues-summary" id="au-summary"></dl>
+      <div class="form-actions">
+        <button class="btn" type="button" id="au-csv">Export CSV</button>
+        <button class="btn" type="button" id="au-more">Load older entries</button>
+        <button class="btn" type="button" id="au-check" data-perm="view">Check all balances against their ledgers</button>
+      </div>
+      <p class="form-msg" id="au-msg" role="alert"></p>
+      <div id="au-check-box" hidden></div>
+      <div class="table-wrap"><table class="data au-table">
+        <thead><tr><th>When</th><th>Who</th><th>What</th><th>Unit</th><th class="num">Amount</th><th class="num">Balance before → after</th><th>Receipt / bill · details</th><th></th></tr></thead>
+        <tbody id="au-rows"></tbody>
+      </table></div>
+      <details class="callout" id="au-setting-box" data-perm="committee">
+        <summary>Require an entry for every balance change</summary>
+        <p>When this is on, the database refuses any change to a unit’s balance that doesn’t come with its activity entry — even from an old copy of the website or app. Turn it on once everyone uses website 3.34 or later and the Android app built from it; until then their payments and bills would be refused.</p>
+        <label class="check"><input type="checkbox" id="au-required"> Require an activity entry for every change to a unit’s balance</label>
+        <p class="muted small-note" id="au-required-note"></p>
+      </details>
+    </section>
+
+    <section class="tab" data-tab="settings" hidden>
+      <h1>Settings</h1>
+      <div class="callout" id="import-box">
+        <h2>Start the accounts</h2>
+        <p>Creates all the flats of Bellis, Salvia and Yucca with their owners’ names from the Society’s list, each at ₹0 and marked “Under verification”. Then add each flat’s outstanding as on the opening date as a correction (Units → Open → Correction), or import the Tally ledgers below. This runs once.</p>
+        <label class="check"><input type="checkbox" id="import-oct" checked> Include the October 2026 bill</label>
+        <div class="form-actions"><button class="btn btn-primary" type="button" id="import-btn">Import opening balances</button><span id="import-progress" class="muted"></span></div>
+        <p class="form-msg" id="import-msg" role="alert"></p>
+      </div>
+
+      <div class="callout" id="audit-box">
+        <h2>Audited accounts 2011-12 to 2017-18</h2>
+        <p>Load the figures read from the audit reports (balance sheets, income &amp; expenditure, members’ year-end dues, builder pending maintenance, list of members, committee) from <strong>audited-accounts-2011-2018.json</strong>. Keep that file private. Then add the scanned reports themselves under <a href="#documents">Documents</a>.</p>
+        <div class="form-actions">
+          <input type="file" id="audit-file" accept=".json,application/json">
+          <button class="btn btn-primary" type="button" id="audit-import">Load audited accounts</button>
+          <span id="audit-progress" class="muted"></span>
+        </div>
+        <p class="form-msg" id="audit-msg" role="alert"></p>
+      </div>
+
+      <div class="callout" id="pr-box">
+        <h2>Past committee receipts (October 2011 – October 2016)</h2>
+        <p>Load the receipts from the past committee’s Excel sheets into each unit’s ledger, from <strong>past-receipts-2011-2016.json</strong> (keep it private). Loading again refreshes the lines nobody has checked yet; lines already checked or corrected are kept. Load the audited accounts first, so the ledger can balance each year to the audited figure.</p>
+        <div class="form-actions">
+          <input type="file" id="pr-file" accept=".json,application/json">
+          <button class="btn btn-primary" type="button" id="pr-import">Load past receipts</button>
+          <span id="pr-progress" class="muted"></span>
+        </div>
+        <p class="form-msg" id="pr-msg" role="alert"></p>
+      </div>
+
+      <div class="callout" id="fb-box">
+        <h2>Full backups of the website’s data (scheduled)</h2>
+        <p>Everything in the website’s database — units, bills, receipts, ledgers, members, staff, expenses, correspondence, documents’ records, library, settings — and the list of sign-in accounts, saved as one file in the Society’s Google Drive (<strong>Nyati IRIS Society Records → Backups → Full</strong>) on the schedule below. If data is lost or damaged, put it back from here; if the website itself cannot be used, the committee can restore from the storage script (see the documentation, <em>Disaster recovery</em>). The scans themselves are files in the Drive and are not affected.</p>
+        <p class="fb-status" id="fb-status" aria-live="polite">…</p>
+        <form id="fb-form" class="form" novalidate>
+          <div class="form-grid fb-grid">
+            <label>How often<select name="frequency"><option value="daily">Every day</option><option value="weekly">Every week</option><option value="off">Off</option></select></label>
+            <label id="fb-day-label">On<select name="weekday"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
+            <label>At (India time)<select name="hour"></select></label>
+            <label>Keep daily copies for<select name="keepDays"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option></select></label>
+          </div>
+          <p class="small-note">The copy made on the 1st of each month is always kept.</p>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" data-committee>Save the schedule</button>
+            <button class="btn" type="button" id="fb-now" data-committee>Back up everything now</button>
+            <button class="btn" type="button" id="fb-list" data-committee>Show the backups…</button>
+          </div>
+        </form>
+        <div id="fb-backups" hidden>
+          <div class="table-scroll"><table class="fb-table"><thead><tr><th>Backup</th><th>Size</th><th></th></tr></thead><tbody id="fb-rows"></tbody></table></div>
+        </div>
+        <dialog id="fb-dialog">
+          <form id="fb-restore" class="form" method="dialog" novalidate>
+            <h2>Restore from <span id="fb-r-name"></span></h2>
+            <p class="small-note" id="fb-r-info"></p>
+            <fieldset><legend>What to put back</legend>
+              <label class="check"><input type="radio" name="mode" value="missing" checked> <span><strong>Only what is missing</strong> — documents deleted since this backup come back; nothing that exists is changed. Safe.</span></label>
+              <label class="check"><input type="radio" name="mode" value="all"> <span><strong>Everything as it was</strong> — every document in the backup is put back as it was then, undoing changes made since (documents added since are kept).</span></label>
+            </fieldset>
+            <fieldset><legend>Which parts <span class="muted">(none ticked = all)</span></legend><div id="fb-r-cols" class="fb-cols"></div></fieldset>
+            <label id="fb-r-confirm-wrap" hidden>Type RESTORE to confirm<input type="text" name="confirm" autocomplete="off"></label>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions"><button class="btn btn-primary" type="submit" id="fb-r-go">Restore</button><button class="btn" type="button" data-close>Cancel</button></div>
+          </form>
+        </dialog>
+      </div>
+
+      <div class="callout" id="sb-box">
+        <h2>Website settings: backup and restore</h2>
+        <p>The website’s configuration as one small file: maintenance charges, billing and interest; the website’s content; the member, staff and committee agreements and undertaking; staff access by role; reminder messages; membership transfer lists; the backup schedule; the Library’s catalogue (titles, guides and the words read from each document — the documents themselves stay in the Drive). Save a copy before changing settings, restore any item from an earlier copy, or copy the settings to the test site. Records (units, bills, receipts, members, staff…) are in the full backup above.</p>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="button" id="sb-save">Back up the settings now</button>
+          <button class="btn" type="button" id="sb-download">Download the settings file</button>
+          <button class="btn" type="button" id="sb-list">Restore from the Drive…</button>
+          <label class="btn file-btn">Restore from a file…<input type="file" id="sb-file" accept=".json,application/json" hidden></label>
+        </div>
+        <p class="form-msg" id="sb-msg" role="status"></p>
+        <div id="sb-drive" hidden>
+          <label>Settings backups in the Drive<select id="sb-pick"></select></label>
+          <button class="btn btn-small" type="button" id="sb-open">Compare with the website</button>
+        </div>
+        <div id="sb-compare" hidden>
+          <h3 id="sb-c-title">Compare</h3>
+          <p class="small-note" id="sb-c-note"></p>
+          <div class="table-scroll"><table class="sb-table"><thead><tr><th><input type="checkbox" id="sb-all" aria-label="Tick all that differ"></th><th>Setting</th><th>Compared with the website now</th></tr></thead><tbody id="sb-rows"></tbody></table></div>
+          <p class="small-note">Ticked items are put back exactly as they are in the file. Before anything is written, the present settings are saved in the Drive (and downloaded), so this can be undone.</p>
+          <div class="form-actions"><button class="btn btn-primary" type="button" id="sb-restore" disabled>Restore the ticked items</button><button class="btn" type="button" id="sb-close">Close</button></div>
+        </div>
+      </div>
+
+      <div class="callout" id="ufb-box">
+        <h2>Unit files in Google Drive: backup and restore</h2>
+        <p>Each unit has a folder in the Society’s Google Drive (<strong>Nyati IRIS Society Records → Units → building → flat</strong>) holding its scans (members and shares, tenants and agreements, communication, electricity, property tax) and <strong>“unit file backup.json”</strong>: everything about the unit, including details, member and tenant records, communication, electricity and tax records, ledger, bills, receipts and old receipts. The backup is updated by itself whenever a unit record is saved. Back up all units at least once a month, and before any big change.</p>
+        <div class="form-actions"><button class="btn btn-primary" type="button" id="ufb-all">Back up all unit files now</button><span id="ufb-progress" class="muted"></span></div>
+        <p class="form-msg" id="ufb-msg" role="alert"></p>
+        <h3 class="mt-sm">Restore a unit’s records from its backup</h3>
+        <p class="muted">Puts back member, tenant, communication, electricity and property tax records that are in the Drive backup but missing here (for example, deleted by mistake). Records that exist here are not changed. Bills, receipts and the ledger are permanent records and can’t be rewritten from the website; their copies stay in the backup.</p>
+        <div class="form-actions">
+          <label class="inline-label">Unit<select id="ufr-unit"></select></label>
+          <button class="btn" type="button" id="ufr-read">Read backup</button>
+        </div>
+        <div id="ufr-result"></div>
+        <p class="form-msg" id="ufr-msg" role="alert"></p>
+      </div>
+
+      <div class="callout" id="tally-box">
+        <h2>Tally migration</h2>
+        <p>Bring the Society’s Tally books into these accounts. Use the export file made on the accountant’s laptop by <strong>Export-TallyData.bat</strong> (tally-export-….json). Keep these files private; they are read here in your browser and saved only to the Society’s database.</p>
+        <div class="form-actions">
+          <input type="file" id="tally-file" accept=".json,application/json">
+          <span id="tally-progress" class="muted"></span>
+        </div>
+        <p class="form-msg" id="tally-msg" role="alert"></p>
+        <div id="tally-migrate" hidden>
+          <dl class="facts" id="tm-facts"></dl>
+          <h3>Member ledgers → units</h3>
+          <p class="muted">Each member’s Tally ledger is matched to a unit by the unit number at the start of its name. Check the matches; choose the unit for any that are blank, or leave blank to skip.</p>
+          <div class="table-scroll"><table><thead><tr><th>Tally ledger</th><th>Group</th><th class="num">Tally balance today (₹)</th><th>Unit</th></tr></thead><tbody id="tm-map"></tbody></table></div>
+          <div class="form actions-grid mt-sm">
+            <label class="inline-label">Tally history up to (the day before these accounts took over)<input type="date" id="tm-cutoff"></label>
+            <label class="check"><input type="checkbox" id="tm-archive" checked> Also keep the whole Tally books (every ledger and voucher) as a read-only archive (Reports → Tally books)</label>
+            <label class="check"><input type="checkbox" id="tm-bpm"> Update each unit’s builder pending maintenance from the Tally BPM ledgers</label>
+          </div>
+          <div class="form-actions"><button class="btn btn-primary" type="button" id="tm-go">Migrate Tally data</button></div>
+        </div>
+        <div class="form-actions" id="tally-old-actions" hidden><button class="btn btn-primary" type="button" id="tally-import">Load Tally history</button></div>
+        <div id="tally-result"></div>
+      </div>
+
+      <form id="mmc-form" class="form wide-form" novalidate>
+        <h2>How bills are calculated</h2>
+        <label>Charge basis
+          <select name="method">
+            <option value="agm">Fixed rates per charge category (General Body)</option>
+            <option value="mmc">Monthly Maintenance Calculation as per Bye-laws 65–71 and MCS Rules 2026</option>
+          </select>
+        </label>
+        <p class="muted small">Switch to the Monthly Maintenance Calculation once the General Body adopts it. Use Preview to check every unit’s bill first.</p>
+
+        <h3>1. Service charges: equal contribution</h3>
+        <p class="muted">Monthly common expenses (Bye-law 66). “All units” items are divided equally among every unit; lift items only among the units served by that lift, so each building’s lift costs are paid by that building’s flats.</p>
+        <div class="table-scroll"><table class="rates">
+          <thead><tr><th>Expense</th><th class="num">Per month (₹)</th><th>Shared by</th><th></th></tr></thead>
+          <tbody id="mmc-rows"></tbody>
+        </table></div>
+        <div class="form-actions"><button class="btn btn-small" type="button" id="mmc-add">Add expense</button></div>
+
+        <h3>2. Water charges: equal among units using water</h3>
+        <label>Monthly water expense (₹): water bill, tankers, pump electricity and repairs<input type="number" name="waterMonthly" min="0" step="1"></label>
+
+        <h3>3. Area-wise contribution</h3>
+        <label>Construction cost per sq ft certified by the architect (₹)<input type="number" name="costPerSqft" min="0" step="1"></label>
+        <label>Property tax paid by the society, per year (₹; 0 if members pay directly)<input type="number" name="propertyTaxYearly" min="0" step="1"></label>
+        <label>Building insurance premium, per year (₹)<input type="number" name="insuranceYearly" min="0" step="1"></label>
+
+        <h3>4. Parking, as fixed by the General Body</h3>
+        <label>Per two-wheeler per month (₹)<input type="number" name="parking2w" min="0" step="1"></label>
+        <label>Per four-wheeler per month (₹)<input type="number" name="parking4w" min="0" step="1"></label>
+
+        <div class="callout" id="mmc-summary"></div>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Save calculation</button>
+          <button class="btn" type="button" id="mmc-preview">Preview next month’s bills</button>
+        </div>
+      </form>
+
+      <section id="mmc-preview-box" class="wide-form" hidden>
+        <div class="account-head"><h2 id="mmc-preview-title">Preview</h2><button class="btn" type="button" id="mmc-csv">Download CSV</button></div>
+        <div class="table-scroll"><table><thead id="mmc-preview-head"></thead><tbody id="mmc-preview-rows"></tbody><tfoot id="mmc-preview-foot"></tfoot></table></div>
+      </section>
+
+      <form id="billing-form" class="form wide-form" novalidate>
+        <h2>Charge categories and rates</h2>
+        <p class="muted">The rates approved by the General Body, per charge category. Monthly amounts per unit. Lift is per year, or per month where a monthly amount is given. Where <em>₹ per sq ft</em> is given, maintenance is that rate × the unit’s carpet area. Units without a recorded carpet area pay the fixed amount until it is entered (Units → edit). Change these when the General Body revises them; new bills use the new rates.</p>
+        <div class="form-actions"><button class="btn btn-small" type="button" id="cat-agm2015">Restore the starting categories</button></div>
+        <div class="table-scroll"><table class="rates"><thead id="rates-head"></thead><tbody id="rates-body"></tbody></table></div>
+        <div class="form-actions"><button class="btn btn-small" type="button" id="add-category">Add category</button></div>
+
+        <h3>Lift charges</h3>
+        <label>How to bill the yearly lift charge
+          <select name="liftBilling"><option value="yearly">Full year in one bill</option><option value="monthly">Spread over 12 monthly bills</option></select>
+        </label>
+        <label>Month for the yearly lift bill<select name="liftBillMonth"></select></label>
+
+        <h3>Statutory funds and charges</h3>
+        <label>Sinking fund (% per year of construction cost, minimum 0.25)<input type="number" name="sinkingPct" min="0" step="0.01"></label>
+        <label>Repairs &amp; maintenance fund (% per year of construction cost, minimum 0.75)<input type="number" name="repairsPct" min="0" step="0.01"></label>
+        <label>Non-occupancy charges (% of service charges, for let-out premises)<input type="number" name="nonOccupancyPct" min="0" max="10" step="0.5"></label>
+        <fieldset class="wide-label ip-box">
+          <legend>Penal interest on arrears: rate periods</legend>
+          <p class="muted small-note">Simple interest per year, at the rate fixed by the General Body. Each rate applies from its date until the next one starts. Ceiling: 21% before 18/07/2026; 12% from 18/07/2026 (MCS (Amendment) Rules, 2026, Rule 106C-12(4)-6). Bills for a month that spans two rates are charged by days.</p>
+          <div class="table-scroll"><table class="ip-table"><thead><tr><th>From</th><th>Rate (% p.a.)</th><th>Authority / reference (shown to members)</th><th></th></tr></thead><tbody id="ip-rows"></tbody></table></div>
+          <div class="form-actions"><button class="btn btn-small" type="button" id="ip-add">Add a rate period</button><button class="btn btn-small" type="button" id="ip-suggest">Fill in 12% from 18/07/2026 (MCS Rules 2026)</button></div>
+          <p class="muted small-note" id="ip-summary"></p>
+          <h3 class="mt-sm">Reference documents for members</h3>
+          <p class="muted small-note">The notification, rule, article or resolution behind these rates. Kept in the Society’s Google Drive (<em>Reference documents › Interest on arrears</em>) and shown to signed-in members beside the interest explanation.</p>
+          <ul class="rec-file-list" id="ir-list"></ul>
+          <div class="cr-grid">
+            <label>Title shown to members<input type="text" id="ir-title" maxlength="140" placeholder="e.g. MCS (Amendment) Rules 2026: interest up to 12% (newspaper, 18/07/2026)"></label>
+            <label>File (PDF or photo)<input type="file" id="ir-file" accept="application/pdf,image/*"></label>
+          </div>
+          <div class="form-actions"><button class="btn btn-small" type="button" id="ir-upload">Upload reference</button><span class="muted" id="ir-msg"></span></div>
+        </fieldset>
+        <label>Days until due date<input type="number" name="dueDays" min="0" max="60" step="1"></label>
+        <label class="wide-label">Basis of charges (printed on every bill)<input type="text" name="chargesBasis"></label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save charges</button></div>
+      </form>
+
+      <form id="society-form" class="form wide-form" novalidate>
+        <h2>Society and bank details (printed on bills and receipts)</h2>
+        <div id="society-fields"></div>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
+      </form>
+    </section>
+    <p class="muted mt" id="version-note">Software version 4.0.0</p>
+  </main>
+
+  <script src="assets/js/startcheck.js"></script>
+  <script type="module" src="assets/js/admin.js"></script>
+</body>
+</html>

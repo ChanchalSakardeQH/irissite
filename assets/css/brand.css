@@ -1,0 +1,48 @@
+/* 4.0: the society's colour, picked by the committee in Accounts → Website → Look of the website (html[data-brand]).
+   "classic" is the original blue and changes nothing. It applies with the visitor's own Display choice Automatic, Light
+   or Dark; Warm paper, Green and High contrast keep their own colours. */
+
+html[data-brand="iris"][data-scheme="light"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #5B3A9B; --stamp-soft: #EFE9F8; --paper: #F6F4F9; --brand-bar: #5B3A9B; }
+html[data-brand="teal"][data-scheme="light"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #0E6B68; --stamp-soft: #DFF1EF; --paper: #F3F7F6; --brand-bar: #0E6B68; }
+html[data-brand="green"][data-scheme="light"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #2E6B33; --stamp-soft: #E3F0E2; --paper: #F4F7F2; --brand-bar: #2E6B33; }
+html[data-brand="maroon"][data-scheme="light"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #8A2638; --stamp-soft: #F7E5E8; --paper: #F8F4F4; --brand-bar: #8A2638; }
+html[data-brand="saffron"][data-scheme="light"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #A14F0B; --stamp-soft: #FBEBDB; --paper: #F9F5F0; --brand-bar: #C96A12; }
+html[data-brand="iris"][data-scheme="dark"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #C3AEF0; --stamp-soft: #2C2342; --paper: #15131B; --brand-bar: #8E6BD6; }
+html[data-brand="teal"][data-scheme="dark"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #7FD6CF; --stamp-soft: #163433; --paper: #111A1A; --brand-bar: #2E9C96; }
+html[data-brand="green"][data-scheme="dark"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #9DD59F; --stamp-soft: #1D301E; --paper: #121914; --brand-bar: #4C9A52; }
+html[data-brand="maroon"][data-scheme="dark"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #F2A6B2; --stamp-soft: #3A1D23; --paper: #1A1314; --brand-bar: #C24A5E; }
+html[data-brand="saffron"][data-scheme="dark"]:is([data-theme="auto"], [data-theme="light"], [data-theme="dark"]) { --stamp: #F5B97F; --stamp-soft: #3A2817; --paper: #1A1510; --brand-bar: #D9822E; }
+@media (prefers-color-scheme: light) {
+  html[data-brand="iris"]:not([data-scheme]) { --stamp: #5B3A9B; --stamp-soft: #EFE9F8; --paper: #F6F4F9; --brand-bar: #5B3A9B; }
+  html[data-brand="teal"]:not([data-scheme]) { --stamp: #0E6B68; --stamp-soft: #DFF1EF; --paper: #F3F7F6; --brand-bar: #0E6B68; }
+  html[data-brand="green"]:not([data-scheme]) { --stamp: #2E6B33; --stamp-soft: #E3F0E2; --paper: #F4F7F2; --brand-bar: #2E6B33; }
+  html[data-brand="maroon"]:not([data-scheme]) { --stamp: #8A2638; --stamp-soft: #F7E5E8; --paper: #F8F4F4; --brand-bar: #8A2638; }
+  html[data-brand="saffron"]:not([data-scheme]) { --stamp: #A14F0B; --stamp-soft: #FBEBDB; --paper: #F9F5F0; --brand-bar: #C96A12; }
+}
+@media (prefers-color-scheme: dark) {
+  html[data-brand="iris"]:not([data-scheme]) { --stamp: #C3AEF0; --stamp-soft: #2C2342; --paper: #15131B; --brand-bar: #8E6BD6; }
+  html[data-brand="teal"]:not([data-scheme]) { --stamp: #7FD6CF; --stamp-soft: #163433; --paper: #111A1A; --brand-bar: #2E9C96; }
+  html[data-brand="green"]:not([data-scheme]) { --stamp: #9DD59F; --stamp-soft: #1D301E; --paper: #121914; --brand-bar: #4C9A52; }
+  html[data-brand="maroon"]:not([data-scheme]) { --stamp: #F2A6B2; --stamp-soft: #3A1D23; --paper: #1A1314; --brand-bar: #C24A5E; }
+  html[data-brand="saffron"]:not([data-scheme]) { --stamp: #F5B97F; --stamp-soft: #3A2817; --paper: #1A1510; --brand-bar: #D9822E; }
+}
+
+/* A thin bar in the society's colour across the top of every page (not for classic blue). */
+html[data-brand]:not([data-brand="classic"]) .site-header { border-top: 4px solid var(--brand-bar, var(--stamp)); }
+
+/* The message banner (Accounts → Website → Look of the website). */
+.site-banner { padding: .6rem 0; font-size: .95rem; line-height: 1.4; border-bottom: 1px solid var(--line); }
+.site-banner .wrap { display: flex; flex-wrap: wrap; gap: .4rem .9rem; align-items: center; justify-content: center; text-align: center; }
+.site-banner a { font-weight: 600; color: inherit; }
+.site-banner.tone-info   { background: var(--stamp-soft); color: var(--ink); }
+.site-banner.tone-warn   { background: var(--warn-bg); color: var(--warn-ink); }
+.site-banner.tone-urgent { background: #9A2B2B; color: #fff; }
+.site-banner.at-bottom { position: sticky; bottom: 0; z-index: 25; border-bottom: 0; border-top: 1px solid var(--line); box-shadow: 0 -2px 8px rgb(0 0 0 / .08); }
+.site-banner .sb-close { background: none; border: 0; color: inherit; font: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 0 .3rem; }
+@media print { .site-banner { display: none !important; } }
+
+/* Theme picker on the accounts page */
+.theme-picks { display: flex; flex-wrap: wrap; gap: .6rem; margin: .4rem 0 1rem; }
+.theme-picks label { display: flex; align-items: center; gap: .45rem; border: 1px solid var(--line); border-radius: var(--radius); padding: .45rem .7rem; background: var(--surface); cursor: pointer; font-weight: 500; }
+.theme-picks input { margin: 0; }
+.theme-picks .sw { width: 1.1rem; height: 1.1rem; border-radius: 50%; display: inline-block; border: 1px solid rgb(0 0 0 / .15); }

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 200" role="img" aria-label="Nyati IRIS Co-op. Hsg. Soc. Ltd.">
+  <defs>
+    <path id="ring" d="M100,100 m-79,0 a79,79 0 1,1 158,0 a79,79 0 1,1 -158,0"/>
+  </defs>
+  <g fill="none" stroke="#4B2E83">
+    <circle cx="100" cy="100" r="96" stroke-width="4"/>
+    <circle cx="100" cy="100" r="64" stroke-width="2"/>
+  </g>
+  <text fill="#4B2E83" font-family="'Public Sans', Arial, sans-serif" font-size="14" font-weight="700">
+    <textPath href="#ring" xlink:href="#ring" textLength="490" lengthAdjust="spacingAndGlyphs">NYATI IRIS CO-OP. HSG. SOC. LTD. ★ MOHAMMADWADI, PUNE ★</textPath>
+  </text>
+  <!-- an iris flower: three falls and three standards -->
+  <g transform="translate(100 80) scale(.9)">
+    <g fill="#7B5BB6">
+      <path d="M0,4 C-7,-10 -6,-24 0,-32 C6,-24 7,-10 0,4 Z"/>
+      <path d="M0,4 C-7,-10 -6,-24 0,-32 C6,-24 7,-10 0,4 Z" transform="rotate(-62)"/>
+      <path d="M0,4 C-7,-10 -6,-24 0,-32 C6,-24 7,-10 0,4 Z" transform="rotate(62)"/>
+    </g>
+    <g fill="#4B2E83">
+      <path d="M0,2 C-10,6 -22,14 -26,24 C-16,24 -6,16 0,2 Z"/>
+      <path d="M0,2 C10,6 22,14 26,24 C16,24 6,16 0,2 Z"/>
+    </g>
+    <circle r="3.2" fill="#E0B43A"/>
+    <path d="M0,4 C0,12 0,18 0,22" stroke="#3E7B3A" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  </g>
+  <g fill="#4B2E83" font-family="'Public Sans', Arial, sans-serif" text-anchor="middle" font-weight="700">
+    <text x="100" y="126" font-size="12.5" letter-spacing="1">NYATI IRIS</text>
+    <text x="100" y="139" font-size="6.6" font-weight="600" letter-spacing=".3">BELLIS · SALVIA · YUCCA</text>
+  </g>
+</svg>

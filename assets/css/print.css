@@ -1,0 +1,190 @@
+/* Bill and receipt layout: mirrors the Society's printed bill form, sized for A4. */
+:root { --ink: #111; --line: #222; --fill: #1F3A93; --muted: #555; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #E9ECEF; color: var(--ink); font-family: "Public Sans", Arial, sans-serif; font-size: 13px; }
+.msg { text-align: center; padding: 3rem 1rem; font-size: 1rem; }
+.msg a { color: var(--fill); }
+
+.toolbar { position: sticky; top: 0; z-index: 5; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap;
+  background: #fff; border-bottom: 1px solid #ccc; padding: .6rem 1rem; }
+.tb-spacer { flex: 1; }
+.tb-btn { font: inherit; font-weight: 600; font-size: .95rem; padding: .5rem .9rem; border: 1px solid #bbb; border-radius: 6px;
+  background: #fff; color: #222; text-decoration: none; cursor: pointer; }
+.tb-primary { background: #2D3E9A; border-color: #2D3E9A; color: #fff; }
+
+.sheet { width: 210mm; min-height: 287mm; margin: 1rem auto; background: #fff; padding: 8mm; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.form { border: 2px solid var(--line); }
+.f-head { text-align: center; padding: 3mm 3mm 2mm; border-bottom: 2px solid var(--line); }
+.f-head h1 { margin: 0; font-size: 25px; font-weight: 900; letter-spacing: .01em; }
+.f-head p { margin: 1mm 0 0; font-size: 12.5px; }
+.f-head .addr { font-weight: 700; }
+.f-head .contact span + span { margin-left: 8mm; }
+.fill { color: var(--fill); font-weight: 700; }
+
+.meta { display: grid; grid-template-columns: 1fr 62mm; border-bottom: 2px solid var(--line); }
+.meta > div { padding: 2mm 3mm; }
+.meta .right { border-left: 2px solid var(--line); }
+.meta p { margin: 0 0 2.2mm; display: flex; gap: 2mm; align-items: baseline; flex-wrap: wrap; }
+.meta b { font-weight: 600; white-space: nowrap; }
+.meta .blank { flex: 1; border-bottom: 1px solid var(--line); min-width: 20mm; padding: 0 1mm; }
+.status-opts { font-size: 11px; }
+.status-opts .on { border: 1.5px solid var(--fill); border-radius: 10px; padding: 0 1.5mm; color: var(--fill); font-weight: 700; }
+
+table.parts { width: 100%; border-collapse: collapse; }
+.parts th, .parts td { border-bottom: 1px solid var(--line); padding: 1.6mm 3mm; text-align: left; }
+.parts th { font-weight: 800; text-align: center; border-bottom: 2px solid var(--line); }
+.parts td:first-child, .parts th:first-child { width: 12mm; text-align: center; border-right: 1px solid var(--line); }
+.parts td:last-child, .parts th:last-child { width: 50mm; text-align: right; border-left: 2px solid var(--line); }
+.parts tr.total td { border-top: 2px solid var(--line); border-bottom: 2px solid var(--line); font-weight: 800; }
+.parts tr.total td:nth-child(2) { text-align: right; }
+.parts .sub { display: block; font-size: 10.5px; color: var(--muted); font-weight: 500; }
+
+.words { padding: 2.5mm 3mm; border-bottom: 2px solid var(--line); display: flex; gap: 3mm; align-items: baseline; }
+.words b { white-space: nowrap; font-weight: 600; }
+.notes { display: grid; grid-template-columns: 1fr 62mm; }
+.notes .left { padding: 2.5mm 3mm; font-size: 11.5px; }
+.notes ol { margin: 0 0 2mm; padding-left: 4mm; }
+.notes li { margin-bottom: .6mm; }
+.bank { font-weight: 800; font-size: 12.5px; line-height: 1.5; margin-top: 2mm; }
+.ack { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); margin-top: 2mm; font-size: 11px; }
+.ack > div { padding: 2mm; }
+.ack > div + div { border-left: 1px solid var(--line); }
+.sign { padding: 2.5mm 3mm; text-align: right; display: flex; flex-direction: column; justify-content: space-between; }
+.sign .for { font-weight: 900; font-size: 14px; }
+.sign p { margin: 0; }
+.sign .line { border-top: 1px solid var(--line); padding-top: 1mm; margin-top: 9mm; }
+.digital { text-align: center; font-size: 10.5px; color: var(--muted); margin: 2mm 0 0; }
+.disclaimer { text-align: center; font-size: 10.5px; color: var(--muted); margin: 1mm auto 0; max-width: 170mm; line-height: 1.4; }
+.dup-note { text-align: center; font-size: 11.5px; margin: 2mm auto 0; max-width: 175mm; color: var(--ink, #222); }
+.flag { color: #8A5A00; font-size: 11px; font-weight: 700; }
+
+/* Receipt */
+.receipt .title { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: .2em; padding: 2mm; border-bottom: 2px solid var(--line); }
+.receipt .cancelled { color: #A11; border: 3px solid #A11; display: inline-block; padding: 1mm 4mm; transform: rotate(-6deg); font-weight: 900; letter-spacing: .1em; margin-left: 4mm; }
+.r-body { padding: 4mm; font-size: 14px; line-height: 2.1; }
+.r-body .blank { border-bottom: 1px dotted var(--line); padding: 0 2mm; }
+.r-grid { display: grid; grid-template-columns: 1fr 62mm; border-top: 2px solid var(--line); }
+.r-amount { border-left: 2px solid var(--line); padding: 3mm; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.r-amount .big { font-size: 22px; font-weight: 900; color: var(--fill); }
+.r-details { padding: 3mm; font-size: 12.5px; }
+.r-details dl { margin: 0; display: grid; grid-template-columns: 34mm 1fr; gap: 1mm 3mm; }
+.r-details dt { color: var(--muted); }
+.r-details dd { margin: 0; font-weight: 600; }
+
+@media screen and (max-width: 820px) {
+  .sheet { width: 100%; min-height: 0; margin: .5rem 0; padding: 3mm; }
+  .f-head h1 { font-size: 18px; }
+  .meta, .notes, .r-grid { grid-template-columns: 1fr; }
+  .meta .right, .r-amount { border-left: 0; border-top: 2px solid var(--line); }
+}
+
+@page { size: A4; margin: 0; }
+@media print {
+  body { background: #fff; }
+  .toolbar, .msg { display: none !important; }
+  .sheet { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
+  .sheet:last-child { page-break-after: auto; break-after: auto; }
+}
+.basis { padding: 1.5mm 3mm; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.parts td, .parts th { padding-top: 1.3mm; padding-bottom: 1.3mm; }
+
+/* Offline bar (Android app only) */
+.offline-bar { position: sticky; top: 0; z-index: 50; padding: .55rem 1rem; background: #7A4B00; color: #fff; font: 14px/1.35 system-ui, sans-serif; text-align: center; }
+.offline-bar[hidden] { display: none; }
+@media print { .offline-bar { display: none !important; } }
+
+/* 3.27: "How this bill is worked out" page */
+.tb-check { display: inline-flex; align-items: center; gap: .35rem; font-size: 13px; margin-right: .75rem; cursor: pointer; }
+body.no-explain .sheet.explain { display: none; }
+.explain .x-wrap { font-size: 9.5pt; line-height: 1.4; color: #1b1f24; }
+.explain h2 { font-size: 14pt; margin: 0 0 1mm; }
+.explain h3 { font-size: 10.5pt; margin: 4mm 0 1.5mm; border-bottom: 1px solid #999; padding-bottom: .5mm; }
+.explain .x-sub { color: #555; margin: 0 0 3mm; font-size: 9pt; }
+.explain p { margin: 1mm 0; }
+.explain table { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; }
+.explain .x-table th, .explain .x-table td { border: 1px solid #bbb; padding: .8mm 1.5mm; vertical-align: top; text-align: left; }
+.explain .x-table th { background: #f0f0f0; font-weight: 600; }
+.explain .x-table tfoot td { font-weight: 600; background: #fafafa; }
+.explain .num { text-align: right !important; white-space: nowrap; }
+.explain small { display: block; color: #666; font-size: 7.5pt; white-space: normal; }
+.explain .x-sum { width: 60%; font-size: 10.5pt; }
+.explain .x-sum td { padding: .6mm 1.5mm; }
+.explain .x-sum .tot td { border-top: 2px solid #333; font-weight: 700; }
+.explain .x-kv { width: auto; }
+.explain .x-kv th { text-align: left; font-weight: 500; color: #555; padding: .3mm 4mm .3mm 0; }
+.explain .x-kv td { padding: .3mm 0; }
+.explain .x-note { color: #555; font-size: 8.5pt; }
+.explain .x-facts { font-weight: 600; }
+.explain .x-list { margin: 0 0 2mm 5mm; padding: 0; }
+.explain .x-foot { margin-top: 4mm; border-top: 1px solid #999; padding-top: 1.5mm; font-size: 8.5pt; color: #444; }
+
+/* 3.28: demand / recovery notices (Marathi and English) */
+.notice .n-wrap { font-size: 10.5pt; line-height: 1.5; color: #111; }
+.notice[lang="mr"] .n-wrap { font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', 'Public Sans', sans-serif; font-size: 10.5pt; line-height: 1.6; }
+.notice .f-head { border: 2px solid var(--line); margin-bottom: 4mm; }
+.notice .n-top { display: flex; justify-content: space-between; margin: 2mm 0 1mm; }
+.notice .n-ref { margin: 0 0 3mm; font-size: 9.5pt; }
+.notice p { margin: 0 0 2.2mm; text-align: justify; }
+.notice .n-sub { margin: 3mm 0; }
+.notice .n-list { margin: 0 0 3mm 6mm; padding: 0; }
+.notice .n-list li { margin-bottom: 1mm; text-align: justify; }
+.notice .n-pay { font-size: 9.5pt; }
+.notice .n-sign { margin-top: 5mm; }
+.notice .n-line { border-bottom: 1px solid #333; width: 55mm; height: 12mm; margin: 0 0 1mm; }
+.notice .n-encl { margin-top: 4mm; font-size: 9.5pt; }
+
+/* 3.32: annexures to "How this bill is worked out" */
+.explain .x-steps li { margin-bottom: 1mm; }
+.explain .x-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; }
+.explain .x-mini { font-size: 7.5pt; margin: 0; }
+.explain .x-mini th, .explain .x-mini td { padding: .3mm 1mm !important; }
+.explain.annex h2 { font-size: 12.5pt; }
+.explain .x-dispute { border: 1px solid #c9a227; background: #fff8e1; padding: 1.5mm 2.5mm; margin: 2mm 0; font-size: 8.5pt; }
+/* 3.35: the unit's ledger after the bill */
+body.no-ledger .sheet.ledger-sheet { display: none; }
+.ledger-sheet .x-wrap { font-size: 8.5pt; line-height: 1.3; color: #1b1f24; }
+.ledger-sheet h2 { font-size: 14pt; margin: 0 0 1mm; }
+.ledger-sheet .x-sub { color: #555; margin: 0 0 3mm; font-size: 9pt; }
+.l-table { width: 100%; border-collapse: collapse; }
+.l-table th, .l-table td { border: 1px solid #bbb; padding: .6mm 1.2mm; vertical-align: top; }
+.l-table thead { display: table-header-group; }
+.l-table tr { break-inside: avoid; }
+.l-table td:first-child { white-space: nowrap; }
+.l-table .l-year td { background: #f1f3f5; font-weight: 600; }
+.l-table .l-this td { background: #fff8e1; font-weight: 600; }
+.l-table .l-memo td { color: #777; }
+.l-table .l-tag { color: #666; border: 1px solid #ccc; border-radius: 2px; padding: 0 1mm; font-size: 7pt; }
+.l-table tfoot td { font-weight: 600; background: #f6f6f6; }
+.l-table th { background: #f0f0f0; font-weight: 600; text-align: left; }
+.l-table .num, .l-table th.num { text-align: right; white-space: nowrap; }
+.ledger-sheet .x-note { color: #444; font-size: 8pt; margin: 1.5mm 0; }
+.ledger-sheet .x-dispute { border: 1px solid #c9a227; background: #fff8e1; padding: 1.5mm 2.5mm; margin: 2mm 0; font-size: 8.5pt; }
+
+/* 3.35: the month-by-month interest table as one table; totals printed once (not repeated at each page break) */
+.explain .x-months { width: 100%; }
+.explain .x-months .x-gap { border-right: 2px solid #888 !important; }
+.explain .x-table tr, .l-table tr { break-inside: avoid; }
+.explain .x-table thead, .l-table thead { display: table-header-group; }
+.explain .x-table tfoot, .explain .x-sum tfoot, .l-table tfoot { display: table-row-group; }
+
+/* 3.35: the bill fits one A4 page also with long line details (interest working, notes) and a revised note:
+   it measured 307–317 mm before (A4 is 297 mm). Rows and the page margin are tighter in print. */
+@media print {
+  .sheet { padding: 6mm 7mm; min-height: 0; }
+  .parts td, .parts th { padding-top: .8mm; padding-bottom: .8mm; }
+  .parts .sub { font-size: 9.5px; line-height: 1.25; }
+  .basis { padding-top: 1mm; padding-bottom: 1mm; }
+}
+
+/* 3.40: a signed agreement */
+.agreement-sheet { font-size: 10.5pt; line-height: 1.45; color: #1b1f24; }
+.agreement-sheet h1 { font-size: 16pt; margin: 0 0 2mm; }
+.agreement-sheet h2 { font-size: 12pt; margin: 4mm 0 1.5mm; }
+.agreement-sheet .meta-line { color: #555; font-size: 9pt; }
+.agreement-sheet .clause { margin: 1.2mm 0; }
+.agreement-sheet .clause-no { display: inline-block; min-width: 9mm; font-weight: 600; }
+.agreement-sheet table { border-collapse: collapse; width: 100%; font-size: 9.5pt; }
+.agreement-sheet th, .agreement-sheet td { border: 1px solid #bbb; padding: 1mm 2mm; text-align: left; vertical-align: top; }
+.agreement-sheet th { width: 34%; background: #f3f3f3; }
+.agreement-sheet .ag-accept { border: 2px solid #333; padding: 2mm 4mm; margin-top: 5mm; break-inside: avoid; }

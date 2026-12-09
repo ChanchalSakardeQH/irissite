@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nyati IRIS Co-operative Housing Society Ltd., Mohammadwadi, Pune</title>
+  <meta name="description" content="Notices, committee details and unit-wise maintenance accounts for Nyati IRIS Co-operative Housing Society Ltd., Mohammadwadi, Hadapsar, Pune.">
+  <link rel="icon" href="assets/img/seal.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/pause.css">
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <script>try { var t = localStorage.getItem('siteTheme') || 'auto', x = localStorage.getItem('siteText'), d = document.documentElement; d.dataset.theme = t; d.dataset.brand = localStorage.getItem('siteBrand') || 'iris'; d.dataset.scheme = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; if (x) d.dataset.text = x; } catch (e) {}</script>
+  <script type="module" src="assets/js/theme.js"></script>
+  <script>try { if (localStorage.getItem('sitePaused') === '1') document.documentElement.classList.add('paused'); } catch (e) {}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#home">
+        <img src="assets/img/seal.svg" alt="" width="40" height="40">
+        <span class="brand-text">
+          <strong>Nyati IRIS</strong>
+          <span>Co-op. Housing Society Ltd.</span>
+        </span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <a href="#home">Home</a>
+        <a href="#about">About</a>
+        <a href="#dues">Maintenance dues</a>
+        <a href="#notices">Notices</a>
+        <a href="#committee" id="nav-committee" hidden>Committee</a>
+        <a href="#library">Library</a>
+        <a href="#contact">Contact</a>
+        <a href="#member" class="nav-member">Member login</a>
+        <a href="admin.html" class="nav-admin" hidden>Accounts</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+
+    <!-- HOME -->
+    <section class="tab" data-tab="home" aria-labelledby="home-title">
+      <div class="hero">
+        <div class="wrap hero-inner">
+          <img class="hero-seal" src="assets/img/seal.svg" alt="Society seal, Reg. No. PNA/PNA/4/HSG (TC)/12415/2012-13 dated 11/09/12" width="220" height="220">
+          <div class="hero-text">
+            <h1 id="home-title">Nyati IRIS Co&#8209;operative Housing Society Ltd.</h1>
+            <p class="address">S.No.3/3, Mohommadwadi, Hadapsar, Pune – 411060</p>
+            <p class="hero-lede">Notices, committee contacts and the maintenance account of every flat in Bellis, Salvia and Yucca, in one place.</p>
+            <div class="actions">
+              <a class="btn btn-primary" href="#dues">See maintenance dues</a>
+              <a class="btn" href="#member">Member login</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap home-grid">
+        <section aria-labelledby="blocks-title">
+          <h2 id="blocks-title">Buildings</h2>
+          <ul class="block-list" id="block-list"></ul>
+        </section>
+
+        <section aria-labelledby="latest-title">
+          <h2 id="latest-title">Latest notice</h2>
+          <div id="latest-notice" class="latest-notice"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section class="tab" data-tab="about" hidden aria-labelledby="about-title">
+      <div class="wrap narrow page">
+        <h1 id="about-title">About the society</h1>
+        <p>Nyati IRIS Co-operative Housing Society Ltd. is a registered co-operative housing society at Mohammadwadi, Hadapsar, Pune. It has three residential buildings: Bellis, Salvia and Yucca.</p>
+        <dl class="facts">
+          <div><dt>Registration number</dt><dd>PNA/PNA/4/HSG (TC)/12415/2012-13</dd></div>
+          <div><dt>Registered on</dt><dd>11 September 2012</dd></div>
+          <div><dt>Address</dt><dd>S.No.3/3, Mohommadwadi, Hadapsar, Pune – 411060</dd></div>
+          <div><dt>Premises</dt><dd id="about-premises">Bellis (7 floors), Salvia (11 floors) and Yucca (11 floors): 114 flats</dd></div>
+        </dl>
+        <h2>How maintenance is billed</h2>
+        <p>Maintenance is billed to each unit holder as per the Society’s bye-laws and General Body resolutions. Balances on this website are taken from the Society’s accounts and are updated after each statement.</p>
+      </div>
+    </section>
+
+    <!-- DUES -->
+    <section class="tab" data-tab="dues" hidden aria-labelledby="dues-title">
+      <div class="wrap page">
+        <h1 id="dues-title">Maintenance dues</h1>
+        <p class="lede" id="dues-lede">Loading the latest statement…</p>
+
+        <div class="amounts-bar">
+          <button type="button" class="btn btn-small" id="amounts-toggle">Show amounts</button>
+          <span class="muted" id="amounts-note"></span>
+        </div>
+        <div class="dues-tools">
+          <div class="segmented" id="block-filter" role="group" aria-label="Show block"></div>
+          <label class="search">
+            <span class="visually-hidden">Search by name or unit number</span>
+            <input type="search" id="dues-search" placeholder="Search name or flat, e.g. Yucca 1101" autocomplete="off">
+          </label>
+        </div>
+
+        <dl class="dues-summary" id="dues-summary" aria-live="polite"></dl>
+        <div id="dues-tables"></div>
+
+        <div class="callout">
+          <h2>Think a figure is wrong?</h2>
+          <p>Give the Society office a written note with copies of your maintenance receipts. The accounts will be checked and corrected where the receipts show a payment that isn’t reflected here.</p>
+          <p>Registered members can sign in to download their bills and receipts and see every entry in their account. <a href="#member">Request member access</a></p>
+        </div>
+
+        <details class="glossary">
+          <summary>What the columns mean</summary>
+          <dl>
+            <dt>Member outstanding</dt>
+            <dd>The balance against the unit holder in the Society’s accounts today, including the latest bill and every payment recorded. “Cr” means the member has paid in advance.</dd>
+            <dt>Builder pending maintenance (BPM)</dt>
+            <dd>Maintenance from the builder period, kept separate from the member’s own balance.</dd>
+            <dt>Under verification</dt>
+            <dd>The opening balance for this unit is still being checked against the Society’s records.</dd>
+          </dl>
+        </details>
+      </div>
+    </section>
+
+    <!-- NOTICES -->
+    <section class="tab" data-tab="library" hidden aria-labelledby="library-title">
+      <div class="wrap page">
+        <h1 id="library-title">Rules, GRs and forms</h1>
+        <p class="lede">Acts, Rules, bye-laws, Government Resolutions, circulars, court judgments, statutory forms and application formats for co-operative housing societies, collected by the Society. Type any words: the search looks at titles, numbers and keywords, and at the words inside the documents, in English or Marathi.</p>
+        <!-- 3.24: forms by what the member wants to do -->
+        <section class="lib-tasks" id="libp-tasks" aria-labelledby="libp-tasks-title">
+          <h2 id="libp-tasks-title">Which forms do I need?</h2>
+          <p class="small-note">Choose what you want to do: the forms are listed in order, each with what it is for, the bye-law or rule it is under, who signs it and whether it goes on stamp paper.</p>
+          <div class="lib-task-buttons" id="libp-task-buttons" role="group" aria-label="What do you want to do?"></div>
+          <div id="libp-task" aria-live="polite"></div>
+        </section>
+        <div class="lib-search">
+          <label class="lib-q-label" for="libp-q">Search the library</label>
+          <input type="search" id="libp-q" placeholder="e.g. M-20 bond, transfer of flat, नामनिर्देशन, section 101" autocomplete="off">
+          <div class="lib-filters">
+            <label>Kind<select id="libp-cat"><option value="">All</option></select></label>
+            <label>Language<select id="libp-lang"><option value="">All</option></select></label>
+          </div>
+        </div>
+        <p class="small-note" id="libp-status" aria-live="polite"></p>
+        <p class="small-note" id="libp-signin" hidden>You see the documents open to everyone. <a href="#member">Sign in as a member</a> to see all of them and open the Society’s copies.</p>
+        <ul class="lib-list" id="libp-list"></ul>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="notices" hidden aria-labelledby="notices-title">
+      <div class="wrap page notices-layout">
+        <div class="notices-main">
+          <h1 id="notices-title">Notices</h1>
+          <div id="notice-list"></div>
+        </div>
+        <!-- Calendar: days with a notice are highlighted; choosing one shows that notice -->
+        <aside class="notice-cal" aria-labelledby="cal-title">
+          <div class="cal-head">
+            <button class="cal-nav" type="button" id="cal-prev" aria-label="Previous month">&#8249;</button>
+            <h2 id="cal-title" aria-live="polite"></h2>
+            <button class="cal-nav" type="button" id="cal-next" aria-label="Next month">&#8250;</button>
+          </div>
+          <div class="cal-grid" id="cal-grid"></div>
+          <p class="cal-key"><span class="cal-key-dot" aria-hidden="true"></span> Notice published <span class="cal-key-today" aria-hidden="true"></span> Today</p>
+          <h3 class="cal-sub" id="cal-sub"></h3>
+          <ul class="cal-list" id="cal-list"></ul>
+          <button class="btn-link cal-today-btn" type="button" id="cal-today">Back to this month</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- COMMITTEE -->
+    <section class="tab" data-tab="committee" hidden aria-labelledby="committee-title">
+      <div class="wrap narrow page">
+        <h1 id="committee-title">Managing committee</h1>
+        <p>Contact the committee for maintenance, membership transfer, NOCs and repairs.</p>
+        <ul class="people" id="committee-list"></ul>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="tab" data-tab="contact" hidden aria-labelledby="contact-title">
+      <div class="wrap narrow page">
+        <h1 id="contact-title">Contact</h1>
+        <dl class="facts" id="contact-facts"></dl>
+        <p>For a dispute about your maintenance balance, bring copies of your payment receipts to the office or email them with your unit number in the subject line. If you pay by NEFT, email the transaction details with your bill number.</p>
+      </div>
+    </section>
+
+    <!-- MEMBER -->
+    <section class="tab" data-tab="member" hidden aria-labelledby="member-title">
+      <div class="wrap narrow page">
+        <h1 id="member-title">Member access</h1>
+        <p>Owners, joint owners, family members, tenants and caretakers, and the Society’s staff and officials, each register once with their own Gmail. The committee checks every request; after approval, sign in with the same Gmail to see your unit’s account.</p>
+
+        <p class="callout" id="member-note" hidden></p>
+        <p class="callout" id="member-unavailable" hidden>Member login isn’t switched on yet. Please check back soon.</p>
+
+        <div id="auth-panels" hidden>
+          <!-- First choice: new or already registered -->
+          <div class="auth-start" id="auth-start">
+            <button class="choice-card" type="button" data-go="register">
+              <span class="choice-step">New here?</span>
+              <strong>Register</strong>
+              <span>Takes two minutes. You need a Gmail (Google) account.</span>
+            </button>
+            <button class="choice-card" type="button" data-go="signin">
+              <span class="choice-step">Already registered?</span>
+              <strong>Sign in</strong>
+              <span>With the same Gmail you registered with.</span>
+            </button>
+          </div>
+
+          <!-- Sign in -->
+          <div id="auth-signin" hidden>
+            <h2>Sign in</h2>
+            <div class="google-box" id="google-box">
+              <button class="btn btn-google" type="button" id="member-google"><span aria-hidden="true" class="g-logo">G</span> Sign in with Google</button>
+              <p class="form-msg" role="alert" aria-live="polite"></p>
+              <p class="muted small-note">Use the Gmail you registered with.</p>
+            </div>
+            <details class="pw-box" id="pw-box">
+              <summary>Registered earlier with an email and password?</summary>
+              <form id="login-form" class="form" novalidate>
+                <label>Email<input type="email" name="email" autocomplete="email" required></label>
+                <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+                <p class="form-msg" role="alert"></p>
+                <div class="form-actions">
+                  <button class="btn btn-primary" type="submit">Sign in</button>
+                  <button class="btn-link" type="button" id="forgot-btn">Forgot password?</button>
+                </div>
+              </form>
+            </details>
+            <p class="auth-switch">Not registered yet? <button class="btn-link" type="button" data-go="register">Register first</button></p>
+          </div>
+
+          <!-- Register: details first, then Gmail -->
+          <form id="register-form" class="form" hidden novalidate>
+            <h2 id="register-title">Register</h2>
+            <p class="muted small-note" id="register-intro">Fill in the form, then confirm with your Gmail. Your request goes to the committee in one step.</p>
+            <h3 class="reg-step"><span>1</span> Who you are</h3>
+            <fieldset class="reg-kind">
+              <legend class="visually-hidden">I am registering as</legend>
+              <label class="check"><input type="radio" name="kind" value="member" checked> <span>A member of a unit<br><span class="muted small-note">Owner, joint owner, family, tenant, caretaker</span></span></label>
+              <label class="check"><input type="radio" name="kind" value="staff"> <span>Society staff or an official<br><span class="muted small-note">Manager, accountant, housekeeping, watchman, auditor, DDR / Registrar office</span></span></label>
+            </fieldset>
+            <h3 class="reg-step"><span>2</span> Your details</h3>
+            <label>Full name<input type="text" name="name" autocomplete="name" required></label>
+            <label class="reg-staff" hidden>Role
+              <select name="role" id="register-role"></select>
+            </label>
+            <label class="reg-staff" hidden>Organisation or office <span class="muted">(optional, e.g. audit firm, DDR office, agency)</span><input type="text" name="org" maxlength="160"></label>
+            <p class="muted small-note reg-staff" id="register-role-note" hidden></p>
+            <label class="reg-member">Flat number
+              <select name="unit" id="register-unit" required><option value="">Choose your unit</option></select>
+            </label>
+            <label class="reg-member">You are
+              <select name="relation" id="register-relation" required>
+                <option value="owner">Owner</option>
+                <option value="jointOwner">Joint owner</option>
+                <option value="family">Family member of the owner</option>
+                <option value="tenant">Tenant</option>
+                <option value="caretaker">Caretaker / agent of the owner</option>
+              </select>
+            </label>
+            <p class="muted small-note reg-relation-note reg-member" id="register-relation-note">Owners and their family see the unit’s bills, receipts and balance once approved.</p>
+            <label>Mobile number
+              <span class="input-prefix"><span>+91</span><input type="tel" name="mobile" inputmode="numeric" autocomplete="tel-national" placeholder="98XXXXXXXX" maxlength="10" required></span>
+            </label>
+            <label class="check"><input type="checkbox" name="declare" required> The details above are true. I understand the committee checks them before giving access.</label>
+            <h3 class="reg-step" id="reg-step3"><span>3</span> Confirm with your Gmail</h3>
+            <p class="muted small-note" id="reg-gmail-note">Google asks you to choose your Gmail. That Gmail becomes your login: no new password to remember.</p>
+            <p class="form-msg" role="alert" aria-live="polite"></p>
+            <div class="form-actions">
+              <button class="btn btn-google" type="submit" id="register-submit"><span aria-hidden="true" class="g-logo">G</span> Continue with Google and send request</button>
+            </div>
+            <p class="auth-switch" id="register-switch">Already registered? <button class="btn-link" type="button" data-go="signin">Sign in</button></p>
+          </form>
+        </div>
+
+        <div id="member-status" class="status-card" hidden></div>
+
+        <!-- 3.13: member portal agreement, accepted once per version before using the portal -->
+        <div id="member-agreement" hidden>
+          <div class="callout">
+            <h2>One step before you continue</h2>
+            <p>Please read the Society’s member portal agreement and accept it to continue using the portal. A copy will be emailed to <strong id="ma-email"></strong> and kept in the Society’s records for your unit. If you don’t want to accept it now, you can sign out and get your bills and receipts from the Society’s office as usual.</p>
+          </div>
+          <article class="agreement-doc" id="ma-doc" tabindex="0" aria-label="Member portal agreement"></article>
+          <form id="ma-form" class="form agreement-form" novalidate>
+            <div class="ma-declaration">
+              <h3>Declaration</h3>
+              <p>By typing my full name below and pressing <strong>I accept</strong>, I declare that:</p>
+              <ol id="ma-declaration"></ol>
+            </div>
+            <label>Type your full name as your signature<input type="text" name="sign" autocomplete="name" maxlength="120" required></label>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">I accept</button>
+              <button class="btn" type="button" data-signout>Not now, sign out</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="member-account" hidden>
+          <div class="account-head">
+            <div>
+              <h2 id="account-unit"></h2>
+              <p id="account-name" class="muted"></p>
+            </div>
+            <button class="btn" type="button" data-signout>Sign out</button>
+          </div>
+          <p class="callout" id="account-basic" hidden></p>
+          <div id="account-money">
+          <dl class="dues-summary" id="account-summary"></dl>
+          <h3>Bills</h3>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Bill no.</th><th scope="col">Month</th><th scope="col">Due date</th><th scope="col" class="num">Total (₹)</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+              <tbody id="account-bills"></tbody>
+            </table>
+          </div>
+          <h3 class="mt-sm">Receipts</h3>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Receipt no.</th><th scope="col">Date</th><th scope="col">Mode</th><th scope="col" class="num">Amount (₹)</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+              <tbody id="account-receipts"></tbody>
+            </table>
+          </div>
+          <h3 class="mt-sm">Balance at the end of each financial year</h3>
+          <p class="muted small-note">Your unit’s balance on 31 March of each year, from the Society’s books. Amounts with Cr are in your favour.</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Financial year</th><th scope="col">As on</th><th scope="col">Name in the records</th><th scope="col">Source</th><th scope="col" class="num">Balance (₹)</th></tr></thead>
+              <tbody id="account-years"></tbody>
+            </table>
+          </div>
+          <h3 class="mt-sm">Account entries</h3>
+          <p class="muted small-note">From the opening balance: the Society’s earlier ledger (where it has been brought in), then these accounts. If a past receipt of yours is missing or wrong, show the receipt to the committee and they will correct it.</p>
+          <div class="table-scroll">
+            <table class="ledger">
+              <thead><tr><th scope="col">Date</th><th scope="col">Particulars</th><th scope="col">Receipt no.</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th><th scope="col" class="num">Balance</th></tr></thead>
+              <tbody id="account-ledger"></tbody>
+            </table>
+          </div>
+          </div>
+
+          <!-- 3.15: how penal interest on late payment is charged, with the references and this unit's calculation -->
+          <section class="interest-info" id="interest-info" aria-labelledby="interest-title" hidden>
+            <h3 class="mt-sm" id="interest-title">Maintenance and interest as passed by the General Body</h3>
+            <div id="ii-history"></div>
+            <h4>Interest on late payment</h4>
+            <p class="muted">Simple interest is charged on dues not paid by the due date, at the rate fixed by the General Body and within the limit set by law.</p>
+            <ul class="interest-periods" id="ii-periods"></ul>
+            <div id="ii-refs"></div>
+            <div id="ii-mine"></div>
+            <p class="form-msg" id="ii-msg" role="alert"></p>
+          </section>
+
+          <!-- 3.13: documents of the unit, uploaded by the member -->
+          <section class="my-docs" id="my-docs" aria-labelledby="my-docs-title">
+            <h3 class="mt-sm" id="my-docs-title">My unit’s documents</h3>
+            <p class="muted">Upload your unit’s documents here, then hand over a self-attested physical copy at the Society’s office. The committee records the copy it receives and gives you an acknowledgment number, shown below. Files are kept in the Society’s records for your unit.</p>
+            <p id="my-agreement" class="small-note"></p>
+            <div class="doc-add" id="md-add">
+              <button class="btn" type="button" data-md-add="ownership">Sale deed / Index II</button>
+              <button class="btn" type="button" data-md-add="rental">Rental agreement</button>
+              <button class="btn" type="button" data-md-add="police">Police verification</button>
+              <button class="btn" type="button" data-md-add="occupants">Who lives here now</button>
+              <button class="btn" type="button" data-md-add="pastRental">Past tenancy</button>
+              <button class="btn" type="button" data-md-add="other">Application / other</button>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th scope="col">Document</th><th scope="col">Details</th><th scope="col">Files</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody id="md-list"></tbody>
+              </table>
+            </div>
+            <p class="form-msg" id="md-msg" role="alert"></p>
+          </section>
+
+          <!-- 3.29: payments reported by the unit's members, verified by the Treasurer / Accountant -->
+          <section class="my-payclaims" id="my-payclaims" aria-labelledby="pc-title">
+            <h3 class="mt-sm" id="pc-title">Paid maintenance? Tell the Society</h3>
+            <p class="muted">If you (owner, family member or tenant) paid the unit’s maintenance by bank transfer, UPI, cheque or deposit, give the details and the proof here. The Treasurer / Accountant checks the Society’s bank account and makes the receipt; you get an email, and the receipt appears under My account. Until it is verified it is not in the balance.</p>
+            <form id="pc-form" class="form" novalidate>
+              <div class="form-grid pc-grid">
+                <label>Paid on<input type="date" name="date" required></label>
+                <label>Amount (₹)<input type="number" name="amount" min="1" step="1" inputmode="numeric" required></label>
+                <label>How<select name="mode"><option>NEFT</option><option>IMPS</option><option>UPI</option><option>Cheque</option><option>Cash deposit in the bank</option><option>Demand Draft</option></select></label>
+                <label>UTR / transaction / cheque no.<input type="text" name="reference" maxlength="80" autocomplete="off"></label>
+                <label>From bank / account name<input type="text" name="bank" maxlength="80"></label>
+                <label>Paid by<input type="text" name="paidBy" maxlength="80"></label>
+                <label>Against bill <span class="muted">(optional)</span><select name="billNo"><option value="">—</option></select></label>
+              </div>
+              <label>Note <span class="muted">(optional)</span><input type="text" name="note" maxlength="500"></label>
+              <label>Proof: screenshot, bank slip or statement (photos or PDF, up to 3)<input type="file" id="pc-files" accept="image/*,application/pdf" multiple></label>
+              <ul class="file-list" id="pc-file-list"></ul>
+              <p class="form-msg" role="alert"></p>
+              <div class="form-actions"><button class="btn btn-primary" type="submit" id="pc-save">Send to the Society</button><button class="btn" type="button" id="pc-cancel" hidden>Cancel</button></div>
+            </form>
+            <div class="table-scroll"><table class="pc-table">
+              <thead><tr><th scope="col">Paid on</th><th scope="col" class="num">Amount (₹)</th><th scope="col">How</th><th scope="col">Reported by</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody id="pc-rows"></tbody>
+            </table></div>
+            <p class="form-msg" id="pc-msg" role="status"></p>
+          </section>
+
+          <!-- 3.40: the agreements this person has signed on the portal -->
+          <section class="my-agreements" id="my-agreements" aria-labelledby="my-ag-title">
+            <h3 class="mt-sm" id="my-ag-title">My signed agreements</h3>
+            <p class="muted">Every agreement you have accepted on the portal, as you accepted it. Open one to read, print or save it as PDF. They are kept permanently by the Society.</p>
+            <div class="table-wrap"><table class="data my-ag-table"><thead><tr><th>Accepted on</th><th>Agreement</th><th>Version</th><th>Signed as</th><th></th></tr></thead><tbody id="my-ag-rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table></div>
+          </section>
+
+          <!-- 3.23: membership transfer documents (on the death of a member, or on sale of the unit) -->
+          <section class="my-transfers" id="my-transfers" aria-labelledby="my-transfers-title">
+            <h3 class="mt-sm" id="my-transfers-title">Membership transfer documents</h3>
+            <p class="muted">When a member dies, or the unit is sold, the new member must submit a set of documents to the Society to transfer the shares and the share certificate. Below is what the Society has received for your unit, and the full lists with their formats.</p>
+            <div id="mt-cases"></div>
+            <div id="mt-lists"></div>
+            <p class="form-msg" id="mt-msg" role="alert"></p>
+          </section>
+
+          <dialog id="md-dialog">
+            <form id="md-form" class="form" novalidate>
+              <h2 id="md-title">Add a document</h2>
+              <p class="muted" id="md-help"></p>
+              <div id="md-fields" class="md-grid"></div>
+              <fieldset class="md-files">
+                <legend>Files</legend>
+                <ul id="md-file-list" class="md-file-list"></ul>
+                <label>Add PDF or photos<input type="file" id="md-file-input" accept="application/pdf,image/*" multiple></label>
+                <p class="muted small-note">PDF up to 25 MB each (scan at 200 dpi, grey, to keep it small); photos are made smaller before upload.</p>
+              </fieldset>
+              <p class="form-msg" role="alert"></p>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">Save</button>
+                <button class="btn" type="button" id="md-cancel">Cancel</button>
+              </div>
+            </form>
+          </dialog>
+        </div>
+
+        <section class="sa-request" id="sa-request" aria-labelledby="sa-request-title" hidden>
+          <h2 class="mt-sm" id="sa-request-title">Society accounts</h2>
+          <p id="sa-request-intro">The Society’s audited accounts, balance sheets and documents<span id="sa-intro-alldues" hidden>, and the maintenance amounts of other units,</span> are shown on the portal to members the committee allows. As a member you have the right to inspect the Society’s books and records and to get copies of them (Section 32 of the Maharashtra Co-operative Societies Act 1960 and the Society’s bye-laws). Apply here: the Chairman, Secretary, Treasurer or Accountant decides your application, and you receive an email when it is sent and when it is decided.</p>
+          <div class="table-scroll" id="sa-req-list-wrap" hidden>
+            <table>
+              <thead><tr><th scope="col">Applied on</th><th scope="col">Asked to see</th><th scope="col">Decision</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+              <tbody id="sa-req-list"></tbody>
+            </table>
+          </div>
+          <form class="form" id="sa-req-form" novalidate>
+            <fieldset class="checks">
+              <legend>What would you like to see?</legend>
+              <label class="check"><input type="checkbox" name="what" value="accounts"> The Society’s audited accounts and documents</label>
+              <label class="check"><input type="checkbox" name="what" value="allDues"> Maintenance amounts of all units</label>
+            </fieldset>
+            <label>Purpose
+              <textarea name="purpose" rows="3" maxlength="1000" placeholder="For example: to study the accounts before the annual general meeting"></textarea>
+            </label>
+            <label class="check"><input type="checkbox" name="declare"> I will keep what I see confidential and use it only for the Society’s affairs, as in the member portal agreement.</label>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Send application</button></div>
+          </form>
+        </section>
+
+        <div id="society-accounts" hidden>
+          <h2 class="mt-sm">Society accounts</h2>
+          <p class="muted">The Society’s audited accounts, year by year. Figures are as printed in each year’s audit report; the full report can be opened below.</p>
+          <label class="inline-label">Financial year<select id="sa-year"></select></label>
+          <div id="sa-body"></div>
+          <h3 class="mt-sm">How the Society has done over the years</h3>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Year</th><th scope="col">Audit class</th><th scope="col" class="num">Income (₹)</th><th scope="col" class="num">Expenditure (₹)</th><th scope="col" class="num">Surplus (₹)</th><th scope="col" class="num">Members’ dues at year end (₹)</th></tr></thead>
+              <tbody id="sa-trend"></tbody>
+            </table>
+          </div>
+          <h3 class="mt-sm">Society documents</h3>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Document</th><th scope="col">Year</th><th scope="col" class="num">Pages</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+              <tbody id="sa-docs"></tbody>
+            </table>
+          </div>
+          <p class="form-msg" id="sa-msg" role="alert"></p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Nyati IRIS Co-operative Housing Society Ltd.<br>Reg. No. PNA/PNA/4/HSG (TC)/12415/2012-13</p>
+      <p class="muted">Balances are reproduced from the Society’s accounts. The Society’s official ledger prevails over this website.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="assets/js/app.js"></script>
+  <script type="module" src="assets/js/member.js"></script>
+  <script type="module" src="assets/js/librarypage.js"></script>
+</body>
+</html>

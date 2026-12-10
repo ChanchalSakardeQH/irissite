@@ -3762,9 +3762,10 @@ function fillLookForm() {
   if (!lf) return;
   const cur = BRANDS[site?.theme] ? site.theme : DEFAULT_BRAND;
   $('#theme-picks').innerHTML = Object.entries(BRANDS).map(([k, b]) => `<label><input type="radio" name="theme" value="${k}" ${k === cur ? 'checked' : ''}><span class="sw" style="background:${b.colour}"></span>${esc(b.label)}</label>`).join('');
-  const b = { on: false, text: '', tone: 'warn', place: 'top', link: '', linkText: '', until: '', onAccounts: false, ...(site?.banner || {}) };
+  const b = { on: false, text: '', tone: 'warn', place: 'top', link: '', linkText: '', until: '', onAccounts: false, audience: 'all', ...(site?.banner || {}) };
   lf.on.checked = Boolean(b.on); lf.text.value = b.text || ''; lf.tone.value = b.tone || 'warn'; lf.place.value = b.place || 'top';
   lf.until.value = b.until || ''; lf.link.value = b.link || ''; lf.linkText.value = b.linkText || ''; lf.onAccounts.checked = Boolean(b.onAccounts);
+  lf.audience.value = b.audience === 'signedIn' ? 'signedIn' : 'all';
 }
 function wireLook() {
   const lf = $('#look-form');
@@ -3773,7 +3774,7 @@ function wireLook() {
     e.preventDefault();
     const theme = lf.querySelector('input[name=theme]:checked')?.value || DEFAULT_BRAND;
     const banner = { on: lf.on.checked, text: lf.text.value.trim(), tone: lf.tone.value, place: lf.place.value, until: lf.until.value,
-      link: lf.link.value.trim(), linkText: lf.linkText.value.trim(), onAccounts: lf.onAccounts.checked };
+      link: lf.link.value.trim(), linkText: lf.linkText.value.trim(), onAccounts: lf.onAccounts.checked, audience: lf.audience.value === 'signedIn' ? 'signedIn' : 'all' };
     if (banner.on && !banner.text) return setMsg(lf, 'Type the message, or untick “Show a message”.');
     if (banner.link && !/^https?:\/\/|^#|^[\w-]+\.html/.test(banner.link)) return setMsg(lf, 'The link must start with https:// or # (e.g. #notices).');
     await busy($('button[type=submit]', lf), async () => {

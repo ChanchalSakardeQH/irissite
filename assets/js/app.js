@@ -6,7 +6,7 @@ initOfflineUi();
 import { maskAmount } from './billing-core.js';
 import { DEFAULT_SITE } from './defaults.js';
 import { noticeFileBlob, attSize } from './noticefiles.js';
-import { applySiteLook } from './sitelook.js';
+import { applySiteLook, applyBanner } from './sitelook.js';
 
 const TABS = ['home', 'about', 'dues', 'notices', 'committee', 'library', 'contact', 'member'];
 const $ = (s, el = document) => el.querySelector(s);
@@ -357,6 +357,10 @@ function initNoticeCalendar(list) {
 loadSiteContent().then((site) => {
   checkSitePause(site.society);   // 3.28: the website paused by the committee
   applySiteLook(site, 'public');   // 4.0: site colour and message banner
+  // 4.0.1: a banner for signed-in people only appears (and goes) with the sign-in
+  if (site.banner?.on && site.banner.audience === 'signedIn') {
+    initFirebase().then((fb) => fb && fb.A.onAuthStateChanged(fb.auth, (u) => applyBanner(site.banner, 'public', Boolean(u)))).catch(() => {});
+  }
   committeeShown = site.show?.committee === true;
   $('#nav-committee').hidden = !committeeShown;
   if (committeeShown && location.hash === '#committee') showTab();

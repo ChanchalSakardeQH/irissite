@@ -1221,7 +1221,7 @@
         </fieldset>
         <fieldset class="charges"><legend>Message banner</legend>
           <label class="check"><input type="checkbox" name="on"> Show a message on every page of the website</label>
-          <label>Message<input type="text" name="text" maxlength="240" placeholder="e.g. This website is under development. Figures may change until it is formally launched."></label>
+          <label>Message<input type="text" name="text" maxlength="400" placeholder="e.g. This website is under development. Figures may change until it is formally launched."></label>
           <div class="form-grid">
             <label>Kind<select name="tone"><option value="info">Information (theme colour)</option><option value="warn">Important (amber)</option><option value="urgent">Urgent (red, can’t be hidden)</option></select></label>
             <label>Where<select name="place"><option value="top">Top of the page (header)</option><option value="bottom">Bottom of the screen (footer bar)</option></select></label>
@@ -1231,7 +1231,8 @@
             <label>Link <span class="muted">(optional)</span><input type="text" name="link" placeholder="#notices or https://…"></label>
             <label>Link text<input type="text" name="linkText" maxlength="40" placeholder="Read more"></label>
           </div>
-          <label class="check"><input type="checkbox" name="onAccounts"> Also show it on this accounts page</label>
+          <label>Who sees it<select name="audience"><option value="all">Everyone who visits the website</option><option value="signedIn">Only people who are signed in (member pages and this accounts page)</option></select></label>
+          <label class="check"><input type="checkbox" name="onAccounts"> Also show it on this accounts page (when it is for everyone)</label>
         </fieldset>
         <p class="form-msg" role="alert"></p>
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save look and banner</button></div>
@@ -1904,7 +1905,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.0.0</p>
+    <p class="muted mt" id="version-note">Software version 4.0.1</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

@@ -2,7 +2,7 @@
 // transaction that updates the unit's running balance and its ledger together.
 
 import {
-  computeBill, billNumber, billId, monthBounds, financialYear, receiptNumber, round, monthLabel, todayIST, LABEL,
+  computeBill, billNumber, billId, monthBounds, financialYear, receiptNumber, round, monthLabel, todayIST, LABEL, addMonths,
   categoryIdFor, liftGroupFor, liftsOf, liftExpenseEndMonth, buildContext, prepareExtras, extrasForUnit, maskedDues,
   fyBounds, longDate, PARTICULARS
 } from './billing-core.js';
@@ -857,4 +857,85 @@ export async function loadTallyArchive({ F, db }) {
   const m = meta.data();
   const parts = await Promise.all(Array.from({ length: m.parts || 0 }, (_, i) => F.getDoc(F.doc(db, 'tallyArchive', `vouchers-${String(i).padStart(3, '0')}`))));
   return { ...m, vouchers: parts.flatMap((p) => (p.exists() ? p.data().vouchers : [])) };
+}
+
+/* ---------- 4.0.4: withdrawing the latest month's bills (not sent to members) ---------- */
+
+/**
+ * What withdrawing a month's bills would remove: the bills, their ledger entries (the bill and any charge added to or
+ * taken off it), the interest added to them, the interest calculations made for that month, and the charges to
+ * recover that go back to waiting. blockers: receipts dated on or after the bill date (their balances include the bills).
+ */
+export async function planWithdraw({ F, db }, monthKey) {
+  const bills = (await F.getDocs(F.query(F.collection(db, 'bills'), F.where('month', '==', monthKey)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const ids = new Set(bills.map((b) => b.id));
+  const units = new Set(bills.map((b) => b.unitId));
+  const first = bills.reduce((m, b) => (!m || b.billDate < m ? b.billDate : m), '');
+  const ledger = {};
+  for (const b of bills) {
+    const snap = await F.getDocs(F.query(F.collection(db, 'units', b.unitId, 'ledger'), F.where('ref', '==', b.id)));
+    ledger[b.id] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+  const adjs = (await F.getDocs(F.collection(db, 'billAdjustments'))).docs.map((d) => ({ id: d.id, ...d.data() }))
+    .filter((a) => ids.has(a.billId) || (a.code === 'interest' && a.month === monthKey));
+  const runs = (await F.getDocs(F.collection(db, 'interestRuns'))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.billMonth === monthKey);
+  const blockers = !first ? [] : (await F.getDocs(F.query(F.collection(db, 'payments'), F.where('date', '>=', first)))).docs
+    .map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.status !== 'cancelled' && units.has(p.unitId));
+  const total = bills.reduce((t, b) => t + round(b.current), 0);
+  return { monthKey, bills, ledger, adjs, runs, blockers, total, first };
+}
+
+/**
+ * Withdraws the month's bills (plan from planWithdraw; the month must be the latest billed). For each unit, in one
+ * commit: its bill and the bill's ledger entries are removed, its balance goes back by what they added, its unpaid
+ * interest by the bill's interest, and the change is written to the activity trail with the reason. Then the interest
+ * added to these bills and the month's interest calculations are removed, charges to recover go back to waiting, the
+ * last billed month goes back one month, and the public dues list is rebuilt. The bills can then be made again.
+ */
+export async function withdrawMonth(fb, plan, { reason, blocks, onProgress = () => {} }) {
+  const { F, db } = fb;
+  if (plan.blockers.length) throw new Error('There are receipts after these bills; they cannot be withdrawn.');
+  const billing = await loadBilling(fb);
+  if (billing.lastBilledMonth !== plan.monthKey) throw new Error(`Only the latest month’s bills (${monthLabel(billing.lastBilledMonth || '')}) can be withdrawn.`);
+  const pubRef = F.doc(db, 'private', 'dues');
+  let n = 0;
+  for (const b of plan.bills) {
+    const entries = plan.ledger[b.id] || [];
+    const added = entries.reduce((t, e) => t + (Number(e.debit) || 0) - (Number(e.credit) || 0), 0);
+    const interest = round((b.lines || []).filter((l) => l.code === 'interest').reduce((t, l) => t + (Number(l.amount) || 0), 0));
+    await F.runTransaction(db, async (tx) => {
+      const unitRef = F.doc(db, 'units', b.unitId), billRef = F.doc(db, 'bills', b.id);
+      const [unitSnap, billSnap, pubSnap] = await Promise.all([tx.get(unitRef), tx.get(billRef), tx.get(pubRef)]);
+      if (!billSnap.exists()) return;
+      const unit = { id: b.unitId, ...unitSnap.data() };
+      const after = round(round(unit.balance) - added);
+      const auditId = auditIn(tx, fb, { action: 'bill.withdraw', unitId: b.unitId, unit: unit.unit, amount: round(added), credit: round(added),
+        balanceBefore: round(unit.balance), balanceAfter: after, refs: { bill: b.id }, refNo: b.billNo, reason,
+        detail: `${b.billNo} (${monthLabel(b.month)}, ₹${round(b.current)} this month${interest ? `, of which interest ₹${interest}` : ''}) withdrawn before it was sent; ${entries.length} ledger entr${entries.length === 1 ? 'y' : 'ies'} removed` });
+      tx.delete(billRef);
+      for (const e of entries) tx.delete(F.doc(db, 'units', b.unitId, 'ledger', e.id));
+      tx.update(unitRef, { balance: after, interestDue: Math.max(0, round(unit.interestDue) - interest), lastBillId: '', auditId, updatedAt: F.serverTimestamp() });
+      patchPublic(tx, F, pubRef, pubSnap, { ...unit, balance: after });
+    });
+    onProgress(++n, plan.bills.length);
+  }
+  // interest on these bills and the month's calculations are removed; charges to recover wait for the new bills
+  for (const a of plan.adjs) {
+    const ref = F.doc(db, 'billAdjustments', a.id);
+    if (a.code !== 'interest' && a.status === 'billed') await F.updateDoc(ref, { status: 'pending', billId: '', billNo: '', billedAt: null });
+    else await F.deleteDoc(ref);
+  }
+  for (const r of plan.runs) await F.deleteDoc(F.doc(db, 'interestRuns', r.id));
+  // interest numbers start again from 001 when no calculation is left in that financial year
+  const fys = [...new Set(plan.runs.map((r) => String(r.no || '').split('/')[1]).filter(Boolean))];
+  if (fys.length) {
+    const left = (await F.getDocs(F.collection(db, 'interestRuns'))).docs.map((d) => String(d.data().no || ''));
+    for (const fy of fys) if (!left.some((no) => no.split('/')[1] === fy)) await F.setDoc(F.doc(db, 'counters', `interest-${fy}`), { next: 1 });
+  }
+  const prev = addMonths(plan.monthKey, -1);
+  await F.setDoc(F.doc(db, 'settings', 'billing'), { lastBilledMonth: prev, lastRun: { month: plan.monthKey, withdrawn: true, at: F.serverTimestamp(), count: plan.bills.length } }, { merge: true });
+  await auditNow(fb, { action: 'bill.monthWithdraw', count: plan.bills.length, amount: plan.total, refNo: plan.monthKey, reason,
+    detail: `${monthLabel(plan.monthKey)}: ${plan.bills.length} bills withdrawn before they were sent (₹${plan.total} this month); ${plan.adjs.length} interest or charge entr${plan.adjs.length === 1 ? 'y' : 'ies'} and ${plan.runs.length} interest calculation${plan.runs.length === 1 ? '' : 's'} removed; the last billed month is ${monthLabel(prev)} again` });
+  await rebuildPublicDues(fb, blocks);
+  return { bills: n, adjs: plan.adjs.length, runs: plan.runs.length, prev };
 }

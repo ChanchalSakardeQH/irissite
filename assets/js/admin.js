@@ -17,7 +17,7 @@ import {
   loadLiftExpenses, addLiftExpense, deleteLiftExpense, unitsServedBy, saveUnitMeasurements, addUnit, publicDuesNeedMasking,
   loadAllLedgers, fyStatement, fyBills, fyPayments, closeFinancialYear, reopenFinancialYear,
   importTallyHistory, mergeLedger, loadHistory, loadMergedLedgers, TAKEOVER_DATE,
-  suggestMapping, historiesFromExport, saveTallyArchive, loadTallyArchive, fixBalanceToLedger, addChargeToBill, interestDueRecount, setInterestDue
+  suggestMapping, historiesFromExport, saveTallyArchive, loadTallyArchive, fixBalanceToLedger, addChargeToBill, interestDueRecount, setInterestDue, planWithdraw, withdrawMonth
 } from './accounts.js';
 import {
   listArchive, uploadArchiveDoc, openArchiveDoc, archiveBlob, deleteArchiveDoc, ARCHIVE_CATEGORIES,
@@ -428,7 +428,61 @@ async function loadDashboard() {
 
 /* ---------------- bills ---------------- */
 
+/* 4.0.4: withdrawing the latest month's bills before they are sent (Website administrator) */
+let wdPlan = null;
+function wireWithdraw() {
+  const box = $('#wd-box');
+  if (!box) return;
+  box.hidden = !canDo('webAdmin');
+  $('#wd-check').addEventListener('click', async (e) => {
+    const month = billing.lastBilledMonth;
+    const out = $('#wd-plan'), msg = box;
+    setMsg(msg, '');
+    if (!month) { out.innerHTML = '<p class="muted">No bills have been made yet.</p>'; return; }
+    await busy(e.currentTarget, async () => {
+      try {
+        wdPlan = await planWithdraw(fb, month);
+        const p = wdPlan, ent = Object.values(p.ledger).reduce((t, l) => t + l.length, 0);
+        const intAdj = p.adjs.filter((a) => a.code === 'interest'), back = p.adjs.filter((a) => a.code !== 'interest' && a.status === 'billed');
+        const locked = (billing.lockedUpTo || '') >= (p.first || '9999');
+        out.innerHTML = `<ul class="mt-sm">
+          <li><strong>${p.bills.length} bills</strong> of ${esc(monthLabel(month))} (₹ ${fmt(p.total)} this month), dated ${esc(ddmmyyyy(p.first || ''))}</li>
+          <li>${ent} ledger entr${ent === 1 ? 'y' : 'ies'} (the bills and any charge added to them or taken off)</li>
+          <li>${intAdj.length} interest entr${intAdj.length === 1 ? 'y' : 'ies'} on these bills, ${p.runs.length} interest calculation${p.runs.length === 1 ? '' : 's'} (${p.runs.map((r) => esc(r.no)).join(', ') || 'none'})</li>
+          <li>${back.length} charge${back.length === 1 ? '' : 's'} to recover go back to waiting for the new bills</li></ul>
+          ${p.blockers.length ? `<p class="form-msg">Cannot withdraw: ${p.blockers.length} receipt${p.blockers.length === 1 ? '' : 's'} made on or after the bill date (${p.blockers.slice(0, 6).map((x) => esc(`${x.receiptNo} ${x.unit || x.unitId}`)).join(', ')}${p.blockers.length > 6 ? ' …' : ''}). Their balances include these bills: cancel them first, or correct the bills instead.</p>` : ''}
+          ${locked ? '<p class="form-msg">Cannot withdraw: the accounts are locked up to a date after these bills.</p>' : ''}
+          ${!p.bills.length || p.blockers.length || locked ? '' : `<div class="form-actions"><button class="btn btn-danger" type="button" id="wd-go">Withdraw the ${esc(monthLabel(month))} bills</button></div>`}`;
+        $('#wd-go')?.addEventListener('click', doWithdraw);
+      } catch (err) { setMsg(msg, esc(errorText(err))); }
+    });
+  });
+}
+async function doWithdraw(e) {
+  const p = wdPlan, msg = $('#wd-box');
+  if (!p) return;
+  const label = monthLabel(p.monthKey);
+  const typed = prompt(`This removes all ${p.bills.length} bills of ${label} and everything listed above. It cannot be undone from the website (a copy is kept in the Recycle Bin).\n\nTo go ahead, type the month exactly: ${label}`);
+  if (typed === null) return;
+  if (typed.trim().toLowerCase() !== label.toLowerCase()) { setMsg(msg, 'The month typed does not match: nothing was withdrawn.'); return; }
+  await busy(e.currentTarget, async () => {
+    try {
+      const data = { month: p.monthKey, bills: p.bills, ledger: p.ledger, interestAndCharges: p.adjs, interestCalculations: p.runs };
+      const done = await guardedDelete(fb, { kind: 'Bills withdrawn', title: `${label}: ${p.bills.length} bills`, data, question: `Why are the ${label} bills being withdrawn?` },
+        async (reason) => {
+          const r = await withdrawMonth(fb, p, { reason, blocks: dues.blocks, onProgress: (i, n) => setMsg(msg, `Withdrawing ${i} of ${n}…`, true) });
+          setMsg(msg, `Done: ${r.bills} bills of ${label} withdrawn${r.runs ? `, ${r.runs} interest calculation${r.runs === 1 ? '' : 's'} removed` : ''}. The last billed month is ${monthLabel(r.prev)} again: make the ${label} bills again when the new figures are ready.`, true);
+        });
+      if (!done) return;
+      wdPlan = null; $('#wd-plan').innerHTML = '';
+      await refreshCore();
+      await loadBills();
+    } catch (err) { setMsg(msg, esc(errorText(err))); }
+  });
+}
+
 function wireBills() {
+  wireWithdraw();
   wirePastInterest();
   const form = $('#gen-form');
   form.extraCode.innerHTML += ONE_OFF.map((c) => `<option value="${c}">${LABEL[c]}</option>`).join('');

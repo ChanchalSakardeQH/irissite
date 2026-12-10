@@ -249,6 +249,13 @@
         <tbody id="bills-rows"></tbody>
         <tfoot id="bills-foot"></tfoot>
       </table></div>
+      <details class="callout mt" id="wd-box" data-perm="webAdmin" hidden>
+        <summary><strong>Withdraw the latest month’s bills</strong> <span class="muted">(Website administrator: bills not yet sent to members)</span></summary>
+        <p class="muted">Removes every bill of the latest billed month as if it had never been made: the bills, their entries in the unit ledgers (with any interest or charge added to them or taken off), the interest added to them and that month’s interest calculations. Charges to recover go back to waiting for the new bills. Balances and unpaid interest go back to what they were, the last billed month goes back one month, and the bills can be made again with new rates or calculations. A full copy goes to the Recycle Bin in the Society’s Drive, and the activity trail records it with your reason. Not possible once a receipt has been made after the bill date, or once the month is locked.</p>
+        <div class="form-actions"><button class="btn" type="button" id="wd-check">Check what would be withdrawn</button></div>
+        <div id="wd-plan"></div>
+        <p class="form-msg" role="alert" id="wd-msg"></p>
+      </details>
     </section>
 
     <!-- PAYMENTS -->
@@ -1905,7 +1912,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.0.3</p>
+    <p class="muted mt" id="version-note">Software version 4.0.4</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

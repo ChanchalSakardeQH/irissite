@@ -28,6 +28,8 @@ export const ACTIONS = {
   'charge.reverse': ['Charge taken off a bill', 'bills'],
   'bill.note': ['Revised-bill note shown or hidden', 'bills'],
   'bill.add': ['Charge added to an issued bill', 'bills'],
+  'bill.withdraw': ['Bill withdrawn (not sent): to be made again', 'bills'],
+  'bill.monthWithdraw': ['A month’s bills withdrawn (not sent)', 'bills'],
   'correction': ['Correction to a unit account', 'corrections'],
   'charge.debit': ['Charge debited to a unit', 'corrections'],
   'charge.add': ['Charges put on a coming bill', 'corrections'],

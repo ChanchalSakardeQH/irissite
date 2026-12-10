@@ -1847,7 +1847,7 @@ async function loadMembers() {
   $('#approved-rows').innerHTML = appr.map((p) => `<tr><td class="unit">${esc(memberUnitLabel(p.unit))}</td><td>${esc(p.name)}${gpill(p)}</td>
       <td class="access-note">${(p.access || 'full') === 'full' ? 'Unit account' : 'No unit account'}${viewExtras(p)}</td>${contact(p)}
       <td>${agreementCell(p, agV, memberAgreementRecs.get(p.agreementId))}</td>
-      <td><div class="row-actions"><button class="btn btn-small" type="button" data-act="edit" data-uid="${esc(p.id)}">Edit</button>
+      <td><div class="row-actions">${agreementSendBtn(p, agV, memberAgreementRecs.get(p.agreementId))}<button class="btn btn-small" type="button" data-act="edit" data-uid="${esc(p.id)}">Edit</button>
       <button class="btn btn-small btn-danger" type="button" data-act="remove" data-uid="${esc(p.id)}">Remove access</button></div></td></tr>`).join('')
     || '<tr><td colspan="7" class="empty">No approved members yet.</td></tr>';
 
@@ -5210,11 +5210,17 @@ let memberAgreementRecs = new Map();
 function agreementCell(p, v0, rec) {
   const v = v0 ? agV(p) : 0;
   if (!v) return '<span class="muted">—</span>';
-  if (Number(p.agreementVersion) !== v) return `<span class="ag-no">Not yet</span>${p.agreementVersion ? `<span class="sub">accepted v${esc(p.agreementVersion)}</span>` : ''}`;
-  const mail = !rec ? '' : rec.emailed ? `<span class="ag-mail ok">✉ Copy emailed${rec.resentAt ? ' again' : ''}</span>`
-    : `<span class="ag-mail no">✉ Copy not emailed${rec.emailNote ? `: ${esc(rec.emailNote)}` : ' yet'}</span>`;
-  const send = rec && canDo('members') ? `<button class="btn btn-small ag-send" type="button" data-act="resend" data-uid="${esc(p.id)}">${rec.emailed ? 'Email copy again' : 'Send copy now'}</button>` : '';
-  return `<span class="ag-ok">✓ Accepted</span><span class="sub">v${v}${p.agreementAcceptedAt ? `, ${whenShort(p.agreementAcceptedAt)}` : ''}</span>${mail}${send}`;
+  if (Number(p.agreementVersion) !== v) return `<span class="ag-no">Not yet</span>${p.agreementVersion ? ` <span class="ag-line">(v${esc(p.agreementVersion)})</span>` : ''}`;
+  // 4.0.2: one short line; the button to email the copy again is with Edit in the last column
+  const mail = !rec ? '' : rec.emailed ? ` <span class="ag-mail ok" title="Copy emailed${rec.resentAt ? ' again' : ''}">✉</span>`
+    : ` <span class="ag-mail no" title="Copy not emailed${rec.emailNote ? `: ${esc(rec.emailNote)}` : ' yet'}">✉ not sent</span>`;
+  return `<span class="ag-ok">✓ v${v}</span> <span class="ag-line">${p.agreementAcceptedAt ? whenShort(p.agreementAcceptedAt) : ''}</span>${mail}`;
+}
+/** 4.0.2: the agreement copy button, shown with Edit. */
+function agreementSendBtn(p, v0, rec) {
+  const v = v0 ? agV(p) : 0;
+  if (!v || Number(p.agreementVersion) !== v || !rec || !canDo('members')) return '';
+  return `<button class="btn btn-small" type="button" data-act="resend" data-uid="${esc(p.id)}" title="${rec.emailed ? 'Email the agreement copy again' : 'Send the agreement copy now'}">✉ ${rec.emailed ? 'Resend' : 'Send'}</button>`;
 }
 
 /** Warn when agreement copies aren't going out: the Drive script deployed is older than the website needs, or copies failed. */
@@ -5228,7 +5234,7 @@ async function checkAgreementMail(appr, v) {
   if (ver === -1) lines.push('The Society’s Google Drive isn’t connected, so accepted agreements can’t be saved or emailed. Connect it in Expenses → Set-up.');
   else if (ver === 0) lines.push('Couldn’t check the Google Drive script just now (no internet, or the script address has changed).');
   else if (ver < DRIVE_SCRIPT_NEEDED) lines.push(`The Google Drive script in use is version ${ver}; saving and emailing agreement copies needs version ${DRIVE_SCRIPT_NEEDED}. Paste the new Code.gs and appsscript.json into the script, run <em>setup</em> once and allow the email permission, then Deploy → Manage deployments → Edit → Version: New version → Deploy (keep the same web app address).`);
-  if (failed.length) lines.push(`${failed.length} accepted agreement${failed.length === 1 ? ' has' : 's have'} not been emailed yet: ${failed.map((p) => `${esc(memberUnitLabel(p.unit))} ${esc(p.name)}`).join(', ')}. ${ver >= DRIVE_SCRIPT_NEEDED ? 'Press <strong>Send copy now</strong> next to each one below.' : 'Once the script is updated, press <strong>Send copy now</strong> next to each one below.'}`);
+  if (failed.length) lines.push(`${failed.length} accepted agreement${failed.length === 1 ? ' has' : 's have'} not been emailed yet: ${failed.map((p) => `${esc(memberUnitLabel(p.unit))} ${esc(p.name)}`).join(', ')}. ${ver >= DRIVE_SCRIPT_NEEDED ? 'Press <strong>✉ Send</strong> next to each one below.' : 'Once the script is updated, press <strong>✉ Send</strong> next to each one below.'}`);
   box.innerHTML = lines.map((l) => `<p>${l}</p>`).join('');
   box.hidden = !lines.length;
 }

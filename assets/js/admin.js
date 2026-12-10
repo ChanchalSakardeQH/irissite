@@ -57,7 +57,7 @@ import { getDues, getNotices, fmt, esc, fmtDate, relationLabel, defaultAccess } 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const TABS = ['dashboard', 'bills', 'payments', 'units', 'unitfile', 'lift', 'reports', 'documents', 'letters', 'library', 'transfers', 'members', 'expenses', 'directory', 'activity', 'website', 'staff', 'settings', 'profile'];
-const TAB_NEED = { letters: 'letters', library: 'library', transfers: 'view', documents: 'view', reports: 'view', unitfile: 'view', dashboard: 'view', bills: 'view', payments: 'view', units: 'view', lift: 'view', members: 'membersTab', expenses: 'expenses', directory: 'directory', activity: 'auditTrail', website: 'website', staff: 'committee', settings: 'committee', profile: null };
+const TAB_NEED = { letters: 'letters', library: 'library', transfers: 'view', documents: 'view', reports: 'view', unitfile: 'view', dashboard: 'view', bills: 'view', payments: 'view', units: 'view', lift: 'view', members: 'membersTab', expenses: 'expenses', directory: 'directory', activity: 'webAdmin', website: 'website', staff: 'committee', settings: 'committee', profile: null };
 
 let me = null;          // this person's admins record (committee or staff)
 let agreement = null;   // current staff agreement
@@ -68,7 +68,8 @@ const APPROVER_ROLES = ['Chairman', 'Secretary', 'Treasurer'];
 // 3.48: of the committee, only those who operate the accounts (Chairman, Treasurer) decide; the others are read-only.
 const isApprover = () => Boolean(me) && me.active !== false && !isWebAdmin(me) && (isCommitteeRecord(me) ? operates(me) : me.role === 'Accountant');
 // 'committee' = may change things as the committee (Chairman, Treasurer); 'committeeView' = any committee member.
-const canDo = (p) => (!p ? true : p === 'committee' ? operates(me) : p === 'committeeView' ? isCommitteeRecord(me)
+// 4.0.3: 'webAdmin' = only the Website administrator (the Activity page, for tracking changes).
+const canDo = (p) => (!p ? true : p === 'webAdmin' ? isWebAdmin(me) : p === 'committee' ? operates(me) : p === 'committeeView' ? isCommitteeRecord(me)
   : p === 'membersTab' ? can(me, 'members') || isApprover()
   : p === 'expenses' ? ['view', 'submitExpenses', 'approveExpenses', 'payExpenses'].some((k) => can(me, k))
   : p === 'letters' ? ['view', 'correspondence'].some((k) => can(me, k)) : can(me, p));
@@ -114,7 +115,7 @@ async function refreshCore() {
 }
 
 // 3.48: a read-only committee member opens every page (and sees everything); the buttons that change things are hidden.
-const tabOk = (need) => canDo(need) || readOnlyCommittee(me);
+const tabOk = (need) => canDo(need) || (need !== 'webAdmin' && readOnlyCommittee(me));
 function applyAccess() {
   $$('#admin-nav [data-need]').forEach((a) => (a.hidden = !tabOk(a.dataset.need)));
   document.body.classList.toggle('read-only', readOnlyCommittee(me));

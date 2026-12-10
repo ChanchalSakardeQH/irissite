@@ -21,7 +21,6 @@ export const PERMS = [
   ['approveExpenses', 'Approve or reject expenses (never their own)'],
   ['payExpenses', 'Record expense payments, staff advances and paybacks'],
   ['bankBook', 'Bank book: add the bank’s SMS and match them to receipts and expenses'],
-  ['auditTrail', 'See the activity trail: who changed what in the accounts, and when (for auditors and the office in charge)']
 ];
 export const PERM_LABEL = Object.fromEntries(PERMS);
 
@@ -45,7 +44,7 @@ export const DEFAULT_ROLE_POLICIES = {
   'Office Assistant': { group: 'staff', perms: ['view', 'recordPayments', 'unitRecords', 'correspondence', 'library', 'submitExpenses'], agreement: true, days: 0 },
   'Housekeeping': { group: 'staff', perms: ['directory', 'submitExpenses'], agreement: true, days: 0 },
   'Watchman / Security': { group: 'staff', perms: ['directory', 'submitExpenses'], agreement: true, days: 0 },
-  'Auditor': { group: 'official', perms: ['view', 'auditTrail'], agreement: false, days: 90 },
+  'Auditor': { group: 'official', perms: ['view'], agreement: false, days: 90 },
   'Government official (DDR / Registrar)': { group: 'official', perms: ['view'], agreement: false, days: 30 },
   'Other': { group: 'staff', perms: [], agreement: true, days: 0 }
 };
@@ -81,7 +80,7 @@ export const accessEnded = (rec) => { const t = accessEnds(rec); return Boolean(
  * operates: true; the other committee members see everything, read-only. The database rules and the Drive script say the same.
  */
 export const OPERATOR_ROLES = ['Chairman', 'Treasurer'];
-export const READ_ONLY_PERMS = ['view', 'auditTrail', 'directory'];
+export const READ_ONLY_PERMS = ['view', 'directory'];
 /**
  * 4.0: Website administrator (kind 'webadmin'): operates like the Chairman and the Treasurer, to maintain the website,
  * but is not an elected committee member: no committee undertaking, no M-20 bond, not listed in the managing

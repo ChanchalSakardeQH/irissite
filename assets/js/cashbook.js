@@ -6,6 +6,8 @@ import { esc } from './data.js';
 import { auditNow } from './audit.js';
 import { MODES, VOUCHERS, voucherState, registerHTML, filterRows, registerCsv, vouchersHTML, fyOf, money, isContra, fyRange } from './expregister.js';
 import { parseCsv, readXlsx, detectColumns, rowsToEntries } from './cashimport.js';
+import { fromTally, fromBank, notYetRecorded, byYear } from './prefill.js';
+import { loadTallyArchive } from './accounts.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -31,6 +33,7 @@ export function initCashbook(c) {
   wireGrid();
   wireImport();
   wireVouchers();
+  wirePrefill();
 }
 
 export async function loadRegister(force = false) {
@@ -125,7 +128,7 @@ function gridRow(r = {}) {
   const key = `r${++keySeq}`;
   const mode = r.payMode || $('#cb-form [name=mode]').value || 'cash';
   const ref = r.payMode === 'behalf' ? r.behalfName : r.payMode === 'adjusted' ? r.adjustedUnit || r.payRef : r.payRef;
-  return `<tr data-key="${key}"${r.include === false ? ' class="cb-off"' : ''}>
+  return `<tr data-key="${key}"${r.origin ? ` data-origin="${esc(r.origin)}"` : ''}${r.cashBookRef ? ` data-ref="${esc(r.cashBookRef)}"` : ''}${r.include === false ? ' class="cb-off"' : ''}>
     <td><input type="checkbox" name="c_inc" ${r.include === false ? '' : 'checked'} aria-label="Include this line" title="Include this line"></td>
     <td><input type="date" name="c_date" value="${esc(r.date || '')}" min="2000-01-01" max="${today()}" aria-label="Date"></td>
     <td><input type="text" name="c_vno" maxlength="40" value="${esc(r.voucherNo || '')}" aria-label="Voucher no." class="cb-short"></td>
@@ -144,7 +147,7 @@ function readGrid() {
     const v = (n) => $(`[name=${n}]`, tr).value.trim();
     const mode = v('c_mode'), ref = v('c_ref');
     return {
-      key: tr.dataset.key, include: $('[name=c_inc]', tr).checked, date: v('c_date'), voucherNo: v('c_vno').slice(0, 40), category: v('c_head').replace(/\s+/g, ' ').slice(0, 80),
+      key: tr.dataset.key, origin: tr.dataset.origin || '', rowRef: tr.dataset.ref || '', include: $('[name=c_inc]', tr).checked, date: v('c_date'), voucherNo: v('c_vno').slice(0, 40), category: v('c_head').replace(/\s+/g, ' ').slice(0, 80),
       payee: v('c_payee').replace(/\s+/g, ' ').slice(0, 120), description: v('c_what').slice(0, 500), payMode: mode, ref: ref.slice(0, 80), amount: r2(v('c_amt')), voucherState: v('c_vs')
     };
   }).filter((r) => r.amount || r.date || r.category || r.payee || r.description);
@@ -229,7 +232,8 @@ function recordOf(r, base) {
     description: r.description, billNo: '', paidBy: 'society', payMode: r.payMode,
     payRef: ['cheque', 'bank', 'upi', 'card', 'contraToBank', 'contraToCash'].includes(r.payMode) ? r.ref.slice(0, 60) : '',
     behalfName: r.payMode === 'behalf' ? r.ref.slice(0, 80) : '', adjustedUnit: r.payMode === 'adjusted' ? r.ref.slice(0, 80) : '',
-    voucherNo: r.voucherNo, voucherState: r.voucherState, voucherWith: r.voucherState === 'missing' ? base.with : '', cashBookRef: base.ref
+    voucherNo: r.voucherNo, voucherState: r.voucherState, voucherWith: r.voucherState === 'missing' ? base.with : '', cashBookRef: (r.rowRef || base.ref).slice(0, 80),
+    ...(r.origin ? { origin: r.origin } : {})
   };
   return rec;
 }
@@ -306,7 +310,7 @@ export function editEntry(e) {
   $('#cb-save').textContent = 'Save the correction';
   $('#cb-cancel').hidden = false;
   $('#cb-add').hidden = $('#cb-add10').hidden = true;
-  $('#cb-import-box').hidden = true;
+  $('#cb-import-box').hidden = $('#cb-prefill-box').hidden = true;
   ctx.setMsg(f, `${(e.files || []).length} scan${(e.files || []).length === 1 ? '' : 's'} already kept; scans added here are added to them.`, true);
 }
 function stopEdit() {
@@ -315,7 +319,7 @@ function stopEdit() {
   $('#cb-save').textContent = 'Save this page';
   $('#cb-cancel').hidden = true;
   $('#cb-add').hidden = $('#cb-add10').hidden = false;
-  $('#cb-import-box').hidden = false;
+  $('#cb-import-box').hidden = $('#cb-prefill-box').hidden = false;
   const f = $('#cb-form'); f.ref.value = ''; f.with.value = '';
   resetGrid();
   ctx.setMsg(f, '');
@@ -336,6 +340,66 @@ async function saveCorrection(r, base, pageUp) {
   stopEdit();
   ctx.setMsg(f, 'Correction saved.', true);
   ctx.reloadList?.();
+}
+
+/* ---------------- 4.1.1: prefill from the Tally books and the bank book ---------------- */
+
+let found = null;
+function wirePrefill() {
+  $('#pf-find').addEventListener('click', (ev) => ctx.busy(ev.currentTarget, findPayments));
+  $('#pf-out').addEventListener('click', (ev) => { if (ev.target.closest('#pf-load')) loadFound(); });
+}
+export function prefillDefaults() {
+  // up to the day before the first expense kept on the website (those have their bills already)
+  const web = rows.filter((e) => e.source !== 'cashbook' && e.date).map((e) => e.date).sort()[0];
+  if (!$('#pf-to').value) $('#pf-to').value = web ? new Date(new Date(`${web}T00:00:00Z`) - 86400000).toISOString().slice(0, 10) : today();
+}
+async function findPayments() {
+  const out = $('#pf-out');
+  const from = $('#pf-from').value || '2000-01-01', to = $('#pf-to').value || today();
+  out.innerHTML = '<p class="muted">Reading the Tally books and the bank book…</p>';
+  try {
+    const { F, db } = ctx.fb;
+    await loadRegister(true);
+    let tally = [], bank = [], note = [];
+    let archive = null;
+    if ($('#pf-tally').checked) {
+      archive = await loadTallyArchive(ctx.fb).catch(() => null);
+      if (archive) tally = fromTally(archive, { from, to });
+      else note.push('No Tally books archive is kept yet (Settings → Tally migration, with “keep the whole Tally books”).');
+    }
+    if ($('#pf-bank').checked) {
+      const snap = await F.getDocs(F.query(F.collection(db, 'bankEntries'), F.where('type', '==', 'debit')));
+      const entries = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (!entries.length) note.push('The bank book has no withdrawals yet (Payments → Bank book: import the statements or SMS).');
+      bank = fromBank(entries, archive ? fromTally(archive) : [], { from, to });
+    }
+    const { kept, skipped } = notYetRecorded([...tally, ...bank], rows);
+    kept.sort((a, b) => a.date.localeCompare(b.date));
+    found = kept;
+    const years = byYear(kept);
+    const missing = kept.filter((l) => l.voucherState === 'missing');
+    out.innerHTML = `${note.map((n) => `<p class="muted small-note">${esc(n)}</p>`).join('')}
+      <p><strong>${kept.length}</strong> payment${kept.length === 1 ? '' : 's'} not yet in the register (${kept.filter((l) => l.source === 'tally').length} from Tally, ${kept.filter((l) => l.source === 'bank').length} from the bank book not in Tally; ${skipped.length} already recorded left out). Vouchers to collect: <strong>${missing.length}</strong>, ${money(missing.reduce((s, l) => s + l.amount, 0))}.</p>
+      ${years.length ? `<div class="table-scroll"><table><thead><tr><th>Financial year</th><th class="num">From Tally</th><th class="num">From the bank</th><th class="num">Expenses (₹)</th><th class="num">Vouchers to collect</th></tr></thead><tbody>
+        ${years.map(([fy, o]) => `<tr><td>FY ${fy}</td><td class="num">${o.tally}</td><td class="num">${o.bank}</td><td class="num">${money(o.amount).replace('₹ ', '')}</td><td class="num">${o.missing}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${kept.length ? `<div class="form-actions"><button class="btn btn-primary" type="button" id="pf-load">Load into the grid to check${kept.length > PAGE ? ` (${PAGE} at a time)` : ''}</button></div>` : ''}`;
+  } catch (err) { out.innerHTML = `<p class="form-msg">${esc(ctx.errorText(err))}</p>`; }
+}
+function loadFound() {
+  if (!found?.length) return;
+  if (readGrid().length && !confirm('The lines already in the grid are replaced by the payments found. Continue?')) return;
+  const f = $('#cb-form');
+  f.with.value = $('#pf-with').value.trim() || f.with.value || 'Previous committee';
+  if (!f.ref.value) f.ref.value = 'From the Tally books / bank book';
+  queue = found.slice(PAGE);
+  resetGrid(0);
+  addRows(found.slice(0, PAGE));
+  showQueue();
+  ctx.setMsg(f, `${Math.min(PAGE, found.length)} payment${found.length === 1 ? '' : 's'} loaded, oldest first. Check the heads (bank lines say “Unclassified”: change them if you know), untick any that is not an expense of the Society, then save. Missing vouchers are listed with “${esc(f.with.value)}”.`, true);
+  found = null;
+  $('#pf-out').innerHTML = '';
+  f.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /* ---------------- import from Excel / CSV / Tally ---------------- */

@@ -1550,6 +1550,20 @@
           <label>File<input type="file" id="cb-file" accept=".csv,.txt,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
           <div id="cb-import"></div>
         </details>
+        <details class="glossary" id="cb-prefill-box"><summary>Prefill from the Tally books and the bank statements</summary>
+          <p class="muted small-note">Finds the payments the Society’s records already show but the register doesn’t yet: from the Tally books (2018 onwards: payment vouchers, contra, and journal entries setting an expense off against a member’s dues) and from the bank book (statements and SMS: every withdrawal, cheque and transfer). A bank withdrawal that is also a Tally payment is listed once; lines already recorded are left out. They load into the grid with their vouchers as <em>Missing: to collect</em> (cash withdrawals and bank charges need none), so <em>Vouchers to collect</em> fills up. Check and save as usual; heads can be corrected later.</p>
+          <div class="form-row">
+            <label>From<input type="date" id="pf-from" value="2011-04-01"></label>
+            <label>Up to<input type="date" id="pf-to"></label>
+            <label>Vouchers are with<input type="text" id="pf-with" maxlength="80" list="cb-with" placeholder="e.g. Previous committee"></label>
+          </div>
+          <div class="form-row">
+            <label class="check-inline"><input type="checkbox" id="pf-tally" checked> Tally books</label>
+            <label class="check-inline"><input type="checkbox" id="pf-bank" checked> Bank book (statements and SMS)</label>
+            <button class="btn" type="button" id="pf-find">Find payments</button>
+          </div>
+          <div id="pf-out"></div>
+        </details>
         <form id="cb-form" class="form" novalidate>
           <div class="form-row">
             <label>Cash book page / reference<input type="text" name="ref" maxlength="80" placeholder="e.g. Cash book 2015-16, page 12"></label>
@@ -1989,7 +2003,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.1.0</p>
+    <p class="muted mt" id="version-note">Software version 4.1.1</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

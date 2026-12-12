@@ -15,7 +15,7 @@ import { auditNow } from './audit.js';
 import { unitsServedBy, addLiftExpense } from './accounts.js';
 import { LIFT_KINDS, LIFT_GROUPS, LIFT_ALL, liftsOf, liftLabel } from './billing-core.js';
 import { MODES, VOUCHERS, voucherState } from './expregister.js';
-import { initCashbook, renderRegister, renderVouchers, editEntry, fillHeads, registerDirty } from './cashbook.js';
+import { initCashbook, renderRegister, renderVouchers, editEntry, fillHeads, registerDirty, loadRegister, prefillDefaults } from './cashbook.js';
 
 export const EXPENSE_HEADS = [
   'Housekeeping and cleaning', 'Security', 'Electricity', 'Water and tanker', 'Lift maintenance and repair',
@@ -198,7 +198,7 @@ function showPane(id) {
   if (id === 'report') renderReport();
   if (id === 'register') renderRegister().catch((err) => { $('#reg-body').textContent = ctx.errorText(err); });
   if (id === 'vouchers') renderVouchers().catch((err) => { $('#vc-body').textContent = ctx.errorText(err); });
-  if (id === 'cashbook') fillHeads(EXPENSE_HEADS);
+  if (id === 'cashbook') { fillHeads(EXPENSE_HEADS); loadRegister().then(prefillDefaults).catch(() => {}); }
   if (id === 'setup' && filesCfg?.scriptUrl && !$('#exp-setup').scriptUrl.value) $('#exp-setup').scriptUrl.value = filesCfg.scriptUrl;
 }
 

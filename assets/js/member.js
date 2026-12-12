@@ -916,6 +916,7 @@ async function loadAccount() {
   loadInterestInfo().catch((err) => console.warn('interest info', err));
   $('#account-unit').textContent = unitLabel(unitId);
   $('#account-name').textContent = `${profile.name} · ${relationLabel(profile.relation)}`;
+  $('#account-email').textContent = (fb.auth.currentUser?.email || profile.email) ? `Signed in as ${fb.auth.currentUser?.email || profile.email}` : '';   // 4.0.6
   // Access 'basic' (set by the committee, e.g. for a caretaker): Society accounts and documents only.
   const basic = profile.access === 'basic';
   $('#account-money').hidden = basic;

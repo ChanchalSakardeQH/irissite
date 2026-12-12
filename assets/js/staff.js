@@ -91,6 +91,16 @@ export const isWebAdmin = (rec) => Boolean(rec) && rec.kind === 'webadmin' && re
 export const isElectedCommittee = (rec) => isCommitteeRecord(rec) && rec.kind !== 'webadmin';
 export const operates = (rec) => isCommitteeRecord(rec) && (rec.kind === 'webadmin' || rec.operates === true || (rec.operates !== false && OPERATOR_ROLES.includes(rec.role)));
 export const readOnlyCommittee = (rec) => isCommitteeRecord(rec) && !operates(rec);
+/** 4.0.6: how a signed-in person's access is described at the top of the accounts page. */
+export function roleLabel(rec) {
+  if (!rec) return '';
+  if (rec.kind === 'webadmin') return 'Website administrator';
+  if (rec.kind === 'staff') return rec.role || 'Staff';
+  const role = rec.role || 'Committee member';
+  const unit = rec.unitLabel || (rec.unit ? String(rec.unit).replace('-', ' ') : '');
+  const how = readOnlyCommittee(rec) ? ' (view only)' : (operates(rec) && !OPERATOR_ROLES.includes(role) ? ' (operates the accounts)' : '');
+  return `${role}${how}${unit ? ` · ${unit}` : ''}`;
+}
 
 export function can(rec, perm) {
   if (!rec || rec.active === false || accessEnded(rec)) return false;

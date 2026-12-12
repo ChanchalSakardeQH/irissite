@@ -10,6 +10,7 @@ body.admin .site-nav { align-items: center; }
   body.admin .site-nav a { display: flex; align-items: center; min-height: 2.9rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
   body.admin .site-nav a[aria-current="page"] { background: var(--stamp-soft); border-color: var(--stamp); box-shadow: none; border-radius: var(--radius); font-weight: 700; }
   body.admin .site-nav #signout { grid-column: 1 / -1; min-height: 2.9rem; margin-top: .25rem; }
+  body.admin .site-nav .who { grid-column: 1 / -1; order: -1; margin: 0 0 .25rem; }
 }
 @media (max-width: 340px) { body.admin .site-nav.open { grid-template-columns: 1fr; } }
 body.admin main { padding-top: 2rem; }
@@ -514,3 +515,11 @@ fieldset.lib-guide { border: 1px solid var(--line); border-radius: 8px; padding:
 body.read-only .tab[data-tab="settings"] button[type=submit], body.read-only .tab[data-tab="staff"] button[type=submit],
 body.read-only .tab[data-tab="website"] button[type=submit], body.read-only .tab[data-tab="members"] button[type=submit],
 body.read-only .btn-danger, body.read-only [data-doc-del], body.read-only [data-bank-del] { display: none !important; }
+
+/* 4.0.6: who is signed in, and as what */
+body.admin .site-nav .who { display: inline-flex; flex-direction: column; justify-content: center; gap: .05rem; padding: .3rem .7rem; margin-left: .35rem;
+  border: 1px solid var(--line); border-left: 4px solid var(--stamp); border-radius: var(--radius); background: var(--surface); line-height: 1.2; max-width: 22rem; min-width: 0; }
+body.admin .site-nav .who[hidden] { display: none; }
+.who-name { font-weight: 700; font-size: .9rem; overflow-wrap: anywhere; }
+.who-role { font-size: .8rem; color: var(--stamp); font-weight: 600; }
+.who-email { font-size: .75rem; color: var(--muted, inherit); overflow-wrap: anywhere; }

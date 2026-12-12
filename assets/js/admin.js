@@ -10,7 +10,7 @@ import { guardedDelete, keepCopy, askReason } from './recycle.js';
 import { autoMonths } from './monthpick.js';
 autoMonths();   // 3.47: month fields as drop-downs
 import { initOfflineUi, requireOnline } from './offline.js';
-import { PERMS, PERM_LABEL, COMMITTEE_ONLY, permsFor, isCommitteeRecord, isWebAdmin, isElectedCommittee, can, DEFAULT_AGREEMENT, setRolePolicies, rolePolicy, roleNames, DEFAULT_ROLE_POLICIES, accessEnds, accessEnded, operates, readOnlyCommittee } from './staff.js';
+import { PERMS, PERM_LABEL, COMMITTEE_ONLY, permsFor, isCommitteeRecord, isWebAdmin, isElectedCommittee, can, DEFAULT_AGREEMENT, setRolePolicies, rolePolicy, roleNames, DEFAULT_ROLE_POLICIES, accessEnds, accessEnded, operates, readOnlyCommittee, roleLabel } from './staff.js';
 import {
   loadBilling, loadSite, loadUnits, generateMonth, recordPayment, cancelPayment, addAdjustment, reverseBilledCharge,
   updateUnitDetails, importOpening, rebuildPublicDues,
@@ -255,6 +255,12 @@ async function startSession(user) {
   uid = user.uid;
   $('#gate').hidden = true;
   $('#admin-nav').hidden = false;
+  // 4.0.6: who is signed in, and as what (two Google accounts of one person are told apart by the email)
+  $('#who-name').textContent = me.name || user.displayName || '';
+  $('#who-role').textContent = roleLabel(me);
+  $('#who-email').textContent = user.email || '';
+  $('#who').title = `Signed in as ${user.email || ''}`;
+  $('#who').hidden = false;
   applyAccess();
   await refreshCore();
   // One-time switch to masked public dues (version 2.7): moves amounts to private/dues.

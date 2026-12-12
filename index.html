@@ -466,7 +466,7 @@
           <form class="form" id="sa-req-form" novalidate>
             <fieldset class="checks">
               <legend>What would you like to see?</legend>
-              <label class="check"><input type="checkbox" name="what" value="accounts"> The Society’s audited accounts and documents</label>
+              <label class="check"><input type="checkbox" name="what" value="accounts"> The Society’s audited accounts, expenses with their vouchers, and documents</label>
               <label class="check"><input type="checkbox" name="what" value="allDues"> Maintenance amounts of all units</label>
             </fieldset>
             <label>Purpose
@@ -498,6 +498,18 @@
             </table>
           </div>
           <p class="form-msg" id="sa-msg" role="alert"></p>
+          <section id="mx-wrap" hidden>
+            <h3 class="mt-sm">Society expenses</h3>
+            <p class="muted">Every expense of the Society from the old cash book (2011-12 onwards) and from the accounts kept on this website: year by year, month by month and day by day, by cash, cheque / bank or <em>in lieu</em>, with each voucher where the Society has it. Click a year, a month or a day to go in; <em>Voucher</em> opens its scan.</p>
+            <form class="filter-row" onsubmit="return false">
+              <label>Head<select id="mx-head"><option value="">All heads</option></select></label>
+              <label>How paid<select id="mx-mode"><option value="">Any</option><option value="cash">Cash</option><option value="bank">Cheque / bank</option><option value="inlieu">In lieu</option><option value="contra">Contra only</option></select></label>
+              <label>Search<input type="search" id="mx-q" placeholder="Paid to, voucher, amount"></label>
+              <button class="btn btn-small" type="button" id="mx-csv">Export CSV</button>
+            </form>
+            <div id="mx-body" class="exp-register"></div>
+            <p class="form-msg" id="mx-msg" role="alert"></p>
+          </section>
         </div>
       </div>
     </section>

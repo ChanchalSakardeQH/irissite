@@ -523,3 +523,25 @@ body.admin .site-nav .who[hidden] { display: none; }
 .who-name { font-weight: 700; font-size: .9rem; overflow-wrap: anywhere; }
 .who-role { font-size: .8rem; color: var(--stamp); font-weight: 600; }
 .who-email { font-size: .75rem; color: var(--muted, inherit); overflow-wrap: anywhere; }
+
+/* 4.1.0: expenses register, cash book grid, vouchers to collect */
+.cb-grid input, .cb-grid select { min-width: 0; width: 100%; font-size: .85rem; padding: .3rem .35rem; }
+.cb-grid td { padding: .2rem .25rem; vertical-align: middle; }
+.cb-grid [name=c_date] { min-width: 8.5rem; } .cb-grid [name=c_head], .cb-grid [name=c_payee], .cb-grid [name=c_what] { min-width: 8rem; }
+.cb-grid [name=c_mode], .cb-grid [name=c_vs] { min-width: 9rem; } .cb-grid .cb-short { min-width: 4.5rem; } .cb-grid .cb-amt { min-width: 6rem; text-align: right; }
+.cb-grid [name=c_inc] { width: auto; }
+.cb-grid tr.cb-off td { opacity: .45; }
+.cb-scan { cursor: pointer; }
+@media print {
+  body.printing-exp > *:not(main), body.printing-exp main > *:not([data-tab=expenses]),
+  body.printing-exp [data-tab=expenses] > *:not(.exp-pane), body.printing-exp .exp-pane form,
+  body.printing-exp[data-print-pane=register] .exp-pane:not([data-pane=register]),
+  body.printing-exp[data-print-pane=vouchers] .exp-pane:not([data-pane=vouchers]),
+  body.printing-exp [data-reg-open] { display: none !important; }
+  body.printing-exp .exp-pane { display: block !important; }
+  body.printing-exp details.glossary { display: block; } body.printing-exp details.glossary > * { display: block; }
+}
+#cb-form { max-width: none; }
+#cb-form .form-row > label { flex: 1 1 14rem; max-width: 22rem; }
+.items-table.cb-grid td input[type=text] { text-align: left; }
+#cb-form .file-btn { display: inline-flex; width: auto; }

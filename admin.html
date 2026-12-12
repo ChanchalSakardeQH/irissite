@@ -1471,6 +1471,9 @@
         <button type="button" role="tab" data-pane="staff" aria-selected="false">Staff paybacks</button>
         <button type="button" role="tab" data-pane="payments" aria-selected="false">Payments made</button>
         <button type="button" role="tab" data-pane="report" aria-selected="false">Monthly report</button>
+        <button type="button" role="tab" data-pane="register" aria-selected="false">Year / month / day</button>
+        <button type="button" role="tab" data-pane="cashbook" aria-selected="false">Cash book (past years)</button>
+        <button type="button" role="tab" data-pane="vouchers" aria-selected="false">Vouchers to collect</button>
         <button type="button" role="tab" data-pane="setup" aria-selected="false">Set-up</button>
       </div>
 
@@ -1521,6 +1524,65 @@
             <button class="btn" type="button" id="exp-cancel-edit" hidden>Cancel correction</button>
           </div>
         </form>
+      </div>
+
+      <!-- 4.1.0: the expenses register, old cash book pages, vouchers to collect -->
+      <div class="exp-pane" data-pane="register" hidden>
+        <h2>Expenses register</h2>
+        <p class="muted">Every approved expense, from the old cash book (2011-12 onwards) and from this website: year by year, then month by month, then day by day. Cash, cheque / bank and <em>in lieu</em> (adjusted against dues, or paid on the Society’s behalf) are counted apart; contra entries (cash deposited in or withdrawn from the bank) are shown but not counted as expenses. Click a year, a month or a day to go in.</p>
+        <form class="filter-row" id="reg-filters" onsubmit="return false">
+          <label>Head<select id="reg-head"><option value="">All heads</option></select></label>
+          <label>How paid<select id="reg-mode"><option value="">Any</option><option value="cash">Cash</option><option value="bank">Cheque / bank</option><option value="inlieu">In lieu</option><option value="contra">Contra only</option></select></label>
+          <label>Voucher<select id="reg-voucher"></select></label>
+          <label>Recorded<select id="reg-source"><option value="">Anywhere</option><option value="cashbook">From the cash book</option><option value="website">On the website</option></select></label>
+          <label>Search<input type="search" id="reg-q" placeholder="Paid to, voucher, cheque no., amount"></label>
+          <button class="btn btn-small" type="button" id="reg-print">Print / save PDF</button>
+          <button class="btn btn-small" type="button" id="reg-csv">Export CSV</button>
+        </form>
+        <div id="reg-body" class="exp-register"></div>
+      </div>
+
+      <div class="exp-pane" data-pane="cashbook" hidden>
+        <h2 id="cb-title">Cash book: past years</h2>
+        <p class="muted">Type in the old cash book one page at a time (or import it below). Each line is recorded as an approved expense marked <em>cash book</em>, by the Chairman, the Treasurer or the Website administrator, and shows in the register. Attach the page scan once for the whole page, and each voucher’s photo or PDF on its line (📎). If a voucher is not with the Society, choose <em>Missing: to collect</em> and write who has it: it then appears in <em>Vouchers to collect</em>. Every line is in the activity trail.</p>
+        <details class="glossary" id="cb-import-box"><summary>Import from Excel, CSV or Tally</summary>
+          <p class="muted small-note">A sheet with a heading row: Date, Voucher no., Head (or Particulars / Ledger), Paid to, What for (or Narration), How paid (Cash / Cheque…), Cheque no., Amount (or Debit / Credit). From Tally: Display → Day Book (or Cash / Bank Book) for the year → Export → Excel or CSV; Payment vouchers become expenses, Contra become cash / bank transfers, Receipts are left out. Old Excel (.xls) files: save as .xlsx or CSV first. The lines load into the grid to check before anything is saved.</p>
+          <label>File<input type="file" id="cb-file" accept=".csv,.txt,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+          <div id="cb-import"></div>
+        </details>
+        <form id="cb-form" class="form" novalidate>
+          <div class="form-row">
+            <label>Cash book page / reference<input type="text" name="ref" maxlength="80" placeholder="e.g. Cash book 2015-16, page 12"></label>
+            <label>Missing vouchers are with<input type="text" name="with" maxlength="80" list="cb-with" placeholder="e.g. Previous committee 2015–2020"></label>
+            <label>How paid (new lines)<select name="mode"></select></label>
+            <label>Voucher (new lines)<select name="vstate"></select></label>
+          </div>
+          <datalist id="cb-with"></datalist><datalist id="cb-heads"></datalist>
+          <div>
+            <label class="btn file-btn">Add the page scan / photo<input type="file" id="cb-page" accept="image/*,application/pdf" multiple hidden></label>
+            <span class="muted small-note">Kept with every line of this page.</span>
+            <ul class="exp-files" id="cb-page-files"></ul>
+          </div>
+          <div class="table-scroll"><table class="items-table cb-grid">
+            <thead><tr><th><span class="visually-hidden">Include</span></th><th>Date</th><th>Voucher no.</th><th>Head</th><th>Paid to</th><th>What for</th><th>How paid</th><th>Cheque / ref / who</th><th class="num">Amount (₹)</th><th>Voucher</th><th>Scan</th><th></th></tr></thead>
+            <tbody id="cb-rows"></tbody>
+          </table></div>
+          <div class="form-actions"><button class="btn btn-small" type="button" id="cb-add">+ Add a line</button><button class="btn btn-small" type="button" id="cb-add10">+ 10 lines</button><strong id="cb-total"></strong></div>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit" id="cb-save">Save this page</button><button class="btn" type="button" id="cb-cancel" hidden>Cancel correction</button><span class="muted small-note" id="cb-queue"></span></div>
+        </form>
+      </div>
+
+      <div class="exp-pane" data-pane="vouchers" hidden>
+        <h2>Vouchers to collect</h2>
+        <p class="muted">Expenses whose voucher or paid receipt is not with the Society, grouped by who has them, to hand over as a list (for example to the previous managing committee). When one is received, open it, choose <em>Correct</em> and attach its scan.</p>
+        <form class="filter-row" onsubmit="return false">
+          <label>Show<select id="vc-state"><option value="missing">Missing: to collect</option><option value="physical">With the Society, not scanned yet</option></select></label>
+          <label>Financial year<select id="vc-fy"><option value="">All years</option></select></label>
+          <button class="btn btn-small" type="button" id="vc-print">Print / save PDF</button>
+          <button class="btn btn-small" type="button" id="vc-csv">Export CSV</button>
+        </form>
+        <div id="vc-body"></div>
       </div>
 
       <div class="exp-pane" data-pane="list" hidden>
@@ -1927,7 +1989,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.0.6</p>
+    <p class="muted mt" id="version-note">Software version 4.1.0</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

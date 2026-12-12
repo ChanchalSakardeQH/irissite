@@ -11,8 +11,11 @@
 // staffSettlements/{id}; a payback lists the expenses it covers, so every payment links back to its bills.
 import { fmt, esc } from './data.js';
 import { guardedDelete } from './recycle.js';
+import { auditNow } from './audit.js';
 import { unitsServedBy, addLiftExpense } from './accounts.js';
 import { LIFT_KINDS, LIFT_GROUPS, LIFT_ALL, liftsOf, liftLabel } from './billing-core.js';
+import { MODES, VOUCHERS, voucherState } from './expregister.js';
+import { initCashbook, renderRegister, renderVouchers, editEntry, fillHeads, registerDirty } from './cashbook.js';
 
 export const EXPENSE_HEADS = [
   'Housekeeping and cleaning', 'Security', 'Electricity', 'Water and tanker', 'Lift maintenance and repair',
@@ -21,6 +24,7 @@ export const EXPENSE_HEADS = [
   'Festival and events', 'Staff welfare', 'Emergency services', 'Other'
 ];
 export const PAY_MODES = { cash: 'Cash', upi: 'UPI', bank: 'Bank transfer / NEFT', cheque: 'Cheque', card: 'Card' };
+const modeName = (m) => PAY_MODES[m] || MODES[m] || m || '';   // 4.1.0: also in lieu and contra (cash book)
 const STATUS = { submitted: 'Waiting for approval', approved: 'Approved', rejected: 'Rejected' };
 const PAID_BY = { society: 'Society', person: 'Own money (to pay back)', unpaid: 'Not paid yet' };
 const MAX_FILES = 10, MAX_FILE_MB = 12;
@@ -180,6 +184,9 @@ export function initExpenses(c) {
   wireStaff();
   wireReport();
   wireSetup();
+  // 4.1.0: the register (year → month → day), old cash book pages, vouchers to collect
+  initCashbook({ ...ctx, can, uid: myUid, uploadFiles, openExpense: (e) => openExpense(e), filesReady: () => Boolean(filesCfg?.scriptUrl),
+    reloadList: () => loadList().then(() => { if (!$('.exp-pane[data-pane=list]').hidden) renderList(); }) });
 }
 
 function showPane(id) {
@@ -189,6 +196,9 @@ function showPane(id) {
   if (id === 'staff') renderStaff();
   if (id === 'payments') renderPayments();
   if (id === 'report') renderReport();
+  if (id === 'register') renderRegister().catch((err) => { $('#reg-body').textContent = ctx.errorText(err); });
+  if (id === 'vouchers') renderVouchers().catch((err) => { $('#vc-body').textContent = ctx.errorText(err); });
+  if (id === 'cashbook') fillHeads(EXPENSE_HEADS);
   if (id === 'setup' && filesCfg?.scriptUrl && !$('#exp-setup').scriptUrl.value) $('#exp-setup').scriptUrl.value = filesCfg.scriptUrl;
 }
 
@@ -216,6 +226,10 @@ export async function loadExpenses() {
   $('.exp-tabs [data-pane=payments]').hidden = !seesAll();
   $('.exp-tabs [data-pane=report]').hidden = !seesAll();
   $('.exp-tabs [data-pane=setup]').hidden = !can('committee');
+  $('.exp-tabs [data-pane=register]').hidden = !seesAll();
+  $('.exp-tabs [data-pane=vouchers]').hidden = !seesAll();
+  $('.exp-tabs [data-pane=cashbook]').hidden = !can('committee');
+  registerDirty();
   $('#exp-not-connected').hidden = Boolean(filesCfg?.scriptUrl);
   $('#exp-staff-actions').hidden = !can('payExpenses');
   if (!$('#exp-month').value) $('#exp-month').value = todayIST().slice(0, 7);
@@ -424,7 +438,7 @@ function filtered() {
 
 const statusPill = (e) => `<span class="status-pill ${e.status === 'approved' ? 'ok' : e.status === 'rejected' ? 'failed' : 'closed'}">${STATUS[e.status] || e.status}</span>`;
 function payText(e) {
-  if (e.paidBy === 'society') return `${PAY_MODES[e.payMode] || e.payMode}${e.payRef ? ` · ${esc(e.payRef)}` : ''}${e.paidOn && e.paidOn !== e.date ? ` · ${ddmmyyyy(e.paidOn)}` : ''}`;
+  if (e.paidBy === 'society') return `${esc(modeName(e.payMode))}${e.payRef ? ` · ${esc(e.payRef)}` : ''}${e.behalfName ? ` · ${esc(e.behalfName)}` : ''}${e.adjustedUnit ? ` · ${esc(e.adjustedUnit)}` : ''}${e.paidOn && e.paidOn !== e.date ? ` · ${ddmmyyyy(e.paidOn)}` : ''}`;
   if (e.paidBy === 'person') {
     const s = e.settlementId && settlements.find((x) => x.id === e.settlementId);
     return `${esc(e.paidByName)} (own money)<br>${s ? `<span class="pill-ok">Paid back ${ddmmyyyy(s.date)} · ${esc(s.no || '')}</span>` : e.status === 'approved' ? '<span class="warn">To pay back</span>' : ''}`;
@@ -480,6 +494,8 @@ async function openExpense(e) {
   $('#exd-facts').innerHTML = [
     ['Status', `${statusPill(e)}${e.voucherNo ? ` Voucher <strong>${esc(e.voucherNo)}</strong>` : ''}${e.reason ? `<br>Reason: ${esc(e.reason)}` : ''}`],
     ['Date spent', ddmmyyyy(e.date)], ['Paid to', `${esc(e.payee)}${e.billNo ? ` · bill no. ${esc(e.billNo)}` : ''}`],
+    ...(e.source === 'cashbook' ? [['Cash book', `Recorded from the cash book${e.cashBookRef ? `: ${esc(e.cashBookRef)}` : ''}`]] : []),
+    ...(e.status === 'approved' ? [['Voucher', `${esc(VOUCHERS[voucherState(e)])}${e.voucherWith ? `, with ${esc(e.voucherWith)}` : ''}`]] : []),
     ['Description', esc(e.description || '—')], ['Paid by', payText(e)],
     ...(s ? [['Paid back', `${esc(s.no)} on ${ddmmyyyy(s.date)} · ${PAY_MODES[s.mode] || s.mode}${s.ref ? ` · ${esc(s.ref)}` : ''} · ${money(s.amount)} for ${s.expenseIds.length} bill${s.expenseIds.length === 1 ? '' : 's'}`]] : []),
     ['Added by', `${esc(e.submittedByName || '')}${e.submittedByRole ? ` (${esc(e.submittedByRole)})` : ''} · ${whenLong(e.submittedAt)}`],
@@ -500,11 +516,12 @@ async function openExpense(e) {
   }
   const mine = e.submittedBy === myUid();
   const canDecide = can('approveExpenses') && !mine;
-  $('#exd-approve').hidden = !(canDecide && e.status !== 'approved');
-  $('#exd-reject').hidden = !(canDecide && e.status !== 'rejected' && !e.settlementId && !(e.status === 'approved' && e.paidBy === 'society' && e.paidOn));
+  $('#exd-approve').hidden = !(canDecide && e.status !== 'approved' && e.source !== 'cashbook');
+  $('#exd-reject').hidden = !(canDecide && e.source !== 'cashbook' && e.status !== 'rejected' && !e.settlementId && !(e.status === 'approved' && e.paidBy === 'society' && e.paidOn));
   $('#exd-pay').hidden = !(can('payExpenses') && e.paidBy === 'unpaid' && e.status === 'approved');
-  $('#exd-edit').hidden = !(mine && e.status === 'submitted');
-  $('#exd-delete').hidden = !((mine && e.status === 'submitted') || (can('committee') && e.status !== 'approved'));
+  const cashbook = e.source === 'cashbook' && can('committee');
+  $('#exd-edit').hidden = !((mine && e.status === 'submitted') || cashbook);
+  $('#exd-delete').hidden = !((mine && e.status === 'submitted') || (can('committee') && e.status !== 'approved') || cashbook);
   $('#exd-own-note').hidden = !(can('approveExpenses') && mine && e.status === 'submitted');
   $('#exd-reason').value = ''; $('#exd-reason-row').hidden = true;
   $('#exd-pay-row').hidden = true;
@@ -557,15 +574,24 @@ function wireDialog() {
     const blob = await (await fetch(url)).blob();
     ctx.saveBlob(blob, f.name).catch((err) => alert(ctx.errorText(err)));
   });
-  $('#exd-edit').addEventListener('click', () => { d.close(); startEdit(open); });
+  $('#exd-edit').addEventListener('click', () => {
+    d.close();
+    if (open.source === 'cashbook') { showPane('cashbook'); editEntry(open); $('#cb-form').scrollIntoView({ behavior: 'smooth' }); return; }
+    startEdit(open);
+  });
   $('#exd-delete').addEventListener('click', async (ev) => {
     const x = open;
     await ctx.busy(ev.currentTarget, async () => {
       try {
         if (!await guardedDelete(ctx.fb, { kind: 'Expense', title: `${x.voucherNo || x.date || ''} ${x.payee || ''} ${x.category || ''} ₹${fmt(x.amount)}`.replace(/\s+/g, ' ').trim(), data: x,
-          question: 'Delete this expense? Its bill files stay in the Society’s records (Submitted / Rejected folder).' },
-          () => ctx.fb.F.deleteDoc(ctx.fb.F.doc(ctx.fb.db, 'expenses', x.id)))) return;
-        d.close(); await loadList(); renderList();
+          question: x.source === 'cashbook' ? 'Why is this cash book entry deleted? (Its scans stay in the Society’s records.)' : 'Delete this expense? Its bill files stay in the Society’s records (Submitted / Rejected folder).' },
+          async (reason) => {
+            await ctx.fb.F.deleteDoc(ctx.fb.F.doc(ctx.fb.db, 'expenses', x.id));
+            if (x.source === 'cashbook') await auditNow(ctx.fb, { action: 'expense.cashbookDelete', amount: x.amount, refNo: x.voucherNo || x.date, reason, detail: `Cash book entry ${x.voucherNo || ''} of ${x.date} (${x.category}, ${money(x.amount)}) deleted` }).catch(() => {});
+          })) return;
+        d.close(); registerDirty(); await loadList(); renderList();
+        if (!$('.exp-pane[data-pane=register]').hidden) renderRegister();
+        if (!$('.exp-pane[data-pane=vouchers]').hidden) renderVouchers();
       }
       catch (err) { ctx.setMsg(form, esc(ctx.errorText(err))); }
     });

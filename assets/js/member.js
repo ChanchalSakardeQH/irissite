@@ -19,6 +19,7 @@ import { FORMS, formLine, guideOf } from './forms.js';
 import { loadDriveCfg, driveReady, driveCall, prepareFile, toBase64, safeName } from './drive.js';
 import { guardedDelete } from './recycle.js';
 import { autoMonths } from './monthpick.js';
+import { registerHTML, filterRows, registerCsv, fyOf } from './expregister.js';
 autoMonths();   // 3.47: month fields as drop-downs
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -672,6 +673,7 @@ function wireMemberDocs() {
   $('#md-cancel').addEventListener('click', () => $('#md-dialog').close());
   $('#md-form').addEventListener('submit', (e) => saveMd(e));
   $('#sa-req-form').addEventListener('submit', (e) => sendAccessRequest(e));
+  wireMemberExpenses();
   $('#md-file-input').addEventListener('change', (e) => {
     for (const file of e.target.files) {
       if (!/^image\/|^application\/pdf$/.test(file.type)) { setMsg($('#md-form'), `${file.name}: only PDF files and photos can be added.`); continue; }
@@ -1035,7 +1037,7 @@ async function ownAuditHistory(unitId) {
 }
 
 /* ---------- applications to view the Society's accounts (3.18) ---------- */
-const WHAT_TEXT = { accounts: 'The Society’s audited accounts and documents', allDues: 'Maintenance amounts of all units' };
+const WHAT_TEXT = { accounts: 'The Society’s audited accounts, expenses with their vouchers, and documents', allDues: 'Maintenance amounts of all units' };
 let myRequests = [];
 /** 3.42: what the committee shows on member pages (public/site.show; hidden until ticked in Accounts → Website). */
 let siteShow = {};
@@ -1114,12 +1116,51 @@ document.addEventListener('click', async (e) => {
   catch (err) { alert(errorText(err)); }
 });
 
+/* ---------- 4.1.0: the Society's expenses (register), for members given the Society's accounts ---------- */
+let mxRows = [], mxState = {};
+async function loadMemberExpenses() {
+  const { F, db } = fb;
+  mxRows = (await F.getDocs(F.query(F.collection(db, 'expenses'), F.where('status', '==', 'approved')))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  $('#mx-wrap').hidden = !mxRows.length;
+  if (!mxRows.length) return;
+  const heads = [...new Set(mxRows.map((e) => e.category).filter(Boolean))].sort();
+  $('#mx-head').innerHTML = `<option value="">All heads</option>${heads.map((h) => `<option>${esc(h)}</option>`).join('')}`;
+  renderMx();
+}
+const mxFilters = () => ({ head: $('#mx-head').value, mode: $('#mx-mode').value, q: $('#mx-q').value });
+function renderMx() {
+  $('#mx-body').innerHTML = registerHTML(filterRows(mxRows, mxFilters()), mxState, { today: todayIST(), canOpen: 'files' });
+}
+function wireMemberExpenses() {
+  ['#mx-head', '#mx-mode'].forEach((s) => $(s).addEventListener('change', renderMx));
+  $('#mx-q').addEventListener('input', renderMx);
+  $('#mx-body').addEventListener('click', async (ev) => {
+    const go = ev.target.closest('[data-reg-go]');
+    if (go) {
+      const [k, v] = go.dataset.regGo.split(':');
+      mxState = k === 'all' ? {} : k === 'fy' ? { fy: v } : k === 'month' ? { fy: fyOf(`${v}-01`), month: v } : { fy: fyOf(v), month: v.slice(0, 7), day: v };
+      renderMx();
+      return;
+    }
+    const o = ev.target.closest('[data-reg-open]');
+    if (!o) return;
+    const e = mxRows.find((x) => x.id === o.dataset.regOpen);
+    for (const f of [...(e?.files || []), ...(e?.payFiles || [])]) await openMemberFile({ expenseId: e.id, fileId: f.id }, f.name, $('#mx-msg'));
+  });
+  $('#mx-csv').addEventListener('click', () => {
+    const s = mxState;
+    const list = filterRows(mxRows, mxFilters()).filter((e) => (!s.fy || fyOf(e.date) === s.fy) && (!s.month || e.date.startsWith(s.month)) && (!s.day || e.date === s.day));
+    saveBlob(new Blob(['\uFEFF' + registerCsv(list)], { type: 'text/csv' }), `society-expenses-${s.day || s.month || (s.fy ? `FY${s.fy}` : 'all-years')}.csv`).catch((err) => setMsg($('#mx-msg'), errorText(err)));
+  });
+}
+
 async function loadSocietyAccounts() {
   await loadSiteShow();
   loadAccessRequests().catch((err) => console.warn('access requests', err));
   if (!seesAccounts()) { $('#society-accounts').hidden = true; return; }
   docs = await listArchive(fb).catch(() => []);
-  if (!audits.length && !docs.length) return;
+  await loadMemberExpenses().catch((err) => console.warn('expenses', err));
+  if (!audits.length && !docs.length && !mxRows.length) return;
   $('#society-accounts').hidden = false;
   if (audits.length) {
     const sel = $('#sa-year');

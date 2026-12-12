@@ -531,6 +531,7 @@
         <button type="button" data-pane="members" aria-pressed="false">Members (I &amp; J register)</button>
         <button type="button" data-pane="tenants" aria-pressed="false">Tenants and rental history</button>
         <button type="button" data-pane="comms" aria-pressed="false">Communication</button>
+        <button type="button" data-pane="issues" aria-pressed="false">Violations and site photos <span class="count-pill" id="issues-count" hidden></span></button>
         <button type="button" data-pane="utility" aria-pressed="false">Electricity and property tax</button>
         <button type="button" data-pane="mdocs" aria-pressed="false">From the member <span class="count-pill" id="mdocs-count" hidden></span></button>
         <button type="button" data-pane="oldrcpt" aria-pressed="false">Old receipts</button>
@@ -577,12 +578,24 @@
 
       <div class="uf-pane" data-pane="comms" hidden>
         <h2>Communication</h2>
-        <p class="muted">Letters, notices, emails, WhatsApp messages, calls and meetings with this unit’s member or tenant.</p>
+        <p class="muted">Applications, complaints, NOC requests and NOCs issued, notices, letters, emails, WhatsApp messages, calls and meetings with this unit’s owner, tenant or occupier. Scans and photos are kept in the Society’s Google Drive in this unit’s folder, <em>Communication</em>.</p>
         <div class="form-actions"><button class="btn btn-primary" type="button" data-add="comms" data-perm="unitRecords">Add communication</button></div>
         <div class="table-scroll"><table><thead><tr><th>Date</th><th>How</th><th>Direction</th><th>Subject</th><th>Ref. no.</th><th>Follow up</th><th></th></tr></thead><tbody id="uf-comms"></tbody></table></div>
         <h3 class="mt-sm">In the Society’s correspondence register</h3>
         <p class="muted small-note">Letters to or from outside offices (DDR, PMC, MSEDCL, police, banks…) recorded in the Correspondence tab as being about this unit.</p>
         <div class="table-scroll"><table><thead><tr><th>No.</th><th>Date</th><th>From / to</th><th>Subject</th><th>Status</th></tr></thead><tbody id="uf-letters"></tbody></table></div>
+      </div>
+
+      <div class="uf-pane" data-pane="issues" hidden>
+        <h2>Violations and site photos</h2>
+        <p class="muted">Encroachments, unauthorised construction or alterations, garbage, leakage, parking and other problems seen at or caused by this unit, with the photos taken and what the Society did: notice, reply, rectified. Photos and scans are kept in the Society’s Google Drive in this unit’s folder, <em>Violations and site photos</em>. Letters and notices sent about it can also be recorded under Communication.</p>
+        <div class="form-actions"><button class="btn btn-primary" type="button" data-add="issues" data-perm="unitRecords">Add violation / site photos</button></div>
+        <div class="table-scroll"><table><thead><tr><th>Seen on</th><th>What</th><th>Where</th><th>Action by the Society</th><th>Comply by</th><th>Photos</th><th></th></tr></thead><tbody id="uf-issues"></tbody></table></div>
+        <details class="glossary mt-sm" id="is-all-wrap"><summary>All units: violations not yet rectified or closed</summary>
+          <p class="muted">Looks through every unit file for violations still open, with the date to comply by.</p>
+          <button class="btn" type="button" id="is-check-all">Check all units</button>
+          <div id="is-all" class="mt-sm"></div>
+        </details>
       </div>
 
       <div class="uf-pane" data-pane="utility" hidden>
@@ -717,9 +730,10 @@
           <h2 id="rec-title">Record</h2>
           <div id="rec-fields" class="rec-grid"></div>
           <fieldset class="rec-files" id="rec-files-box">
-            <legend>Scans and documents</legend>
+            <legend>Photos, scans and documents</legend>
             <ul class="rec-file-list" id="rec-file-list"></ul>
             <label>Add photos or PDF files<input type="file" id="rec-file-input" accept="image/*,application/pdf" multiple></label>
+            <label class="btn btn-small rec-camera">📷 Take a photo<input type="file" id="rec-camera" accept="image/*" capture="environment" hidden></label>
             <p class="muted small-note" id="rec-files-note">Kept in the Society’s Google Drive, in this unit’s folder.</p>
           </fieldset>
           <p class="form-msg" role="alert"></p>
@@ -1912,7 +1926,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.0.4</p>
+    <p class="muted mt" id="version-note">Software version 4.0.5</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

@@ -4657,7 +4657,9 @@ async function loadProfile() {
 let fileUnit = sessionStorage.getItem('fileUnit') || null;
 let payFor = null;
 let ufPane = 'account';
-const ufCache = { members: [], tenants: [], comms: [], electricity: [], propertyTax: [], memberDocs: [], agreements: [] };
+const ufCache = { members: [], tenants: [], comms: [], electricity: [], propertyTax: [], issues: [], memberDocs: [], agreements: [] };
+// 4.0.5: violations and site observations; open = not yet rectified or closed
+const ISSUE_DONE = ['Rectified', 'Closed'];
 const fyChoices = () => { const now = Number(financialYear(todayIST()).slice(0, 4)); const out = []; for (let y = now + 1; y >= 2011; y--) out.push(`${y}-${String((y + 1) % 100).padStart(2, '0')}`); return out; };
 
 const opt = (list) => list.map((v) => ({ v, l: v }));
@@ -4703,13 +4705,33 @@ const RECORDS = {
     title: 'Communication',
     fields: [
       ['date', 'Date', 'date', null, true],
-      ['kind', 'What it is', 'select', opt(['Application / request from the member', 'Society’s reply', 'Notice from the Society', 'Complaint', 'Letter / information', 'Other'])],
-      ['channel', 'How', 'select', opt(['Letter', 'Notice', 'Email', 'WhatsApp', 'SMS', 'Phone call', 'Registered post', 'Meeting / visit'])],
-      ['direction', 'Direction', 'select', opt(['Sent to member', 'Received from member', 'Sent to tenant', 'Received from tenant'])],
+      ['kind', 'What it is', 'select', opt(['Application / request from the member', 'Complaint from the unit', 'Complaint about the unit', 'NOC application', 'NOC issued by the Society',
+        'Society’s reply', 'Notice from the Society', 'Show-cause / warning notice', 'Complaint', 'Letter / information', 'Other'])],
+      ['channel', 'How', 'select', opt(['Letter', 'Notice', 'Email', 'WhatsApp', 'SMS', 'Phone call', 'Registered post', 'Hand delivery', 'Meeting / visit'])],
+      ['direction', 'Direction', 'select', opt(['Sent to member', 'Received from member', 'Sent to tenant', 'Received from tenant', 'Sent to occupier / caretaker', 'Received from occupier / caretaker', 'Internal note'])],
+      ['person', 'Name of the person (owner, tenant or occupier)', 'text'],
       ['subject', 'Subject', 'text', null, true, true],
       ['summary', 'Details', 'textarea', null, false, true],
       ['refNo', 'Reference / letter no.', 'text'], ['followUp', 'Follow up on', 'date'],
       ['docLink', 'Document link (copy of letter, email, acknowledgement)', 'url', null, false, true]
+    ]
+  },
+  issues: {
+    title: 'Violation / site observation',
+    fields: [
+      ['h', 'What was seen'],
+      ['date', 'Seen on', 'date', null, true],
+      ['type', 'What', 'select', opt(['Encroachment on a common area (passage, lobby, terrace, parking)', 'Unauthorised construction or alteration', 'Structural change (wall, beam, column)',
+        'Garbage / littering / dumping', 'Water leakage / seepage', 'Parking violation', 'Noise / nuisance', 'Pets / animals', 'Damage to Society property',
+        'Fire safety (blocked exit, stored material)', 'Use not as recorded (commercial use, lodging)', 'Other'])],
+      ['location', 'Where (e.g. 4th-floor lobby, terrace, parking P12)', 'text'],
+      ['description', 'What was seen', 'textarea', null, true, true],
+      ['seenBy', 'Seen / reported by', 'text'],
+      ['h', 'Action by the Society'],
+      ['status', 'Status', 'select', opt(['Seen, no action yet', 'Notice issued', 'Reply received', 'Rectified', 'Referred to PMC / DDR / police', 'Closed'])],
+      ['noticeDate', 'Notice given on', 'date'], ['noticeRef', 'Notice / letter no.', 'text'],
+      ['complyBy', 'To be rectified by', 'date'], ['rectifiedOn', 'Rectified on', 'date'],
+      ['action', 'Action taken / remarks', 'textarea', null, false, true]
     ]
   },
   electricity: {
@@ -4748,7 +4770,7 @@ async function loadUnitFile() {
   $('#uf-pick').value = fileUnit;
   const u = units.find((x) => x.id === fileUnit);
   const { F, db } = fb;
-  const [ledgerSnap, billSnap, paySnap, memSnap, tenSnap, comSnap, elecSnap, taxSnap, mdocSnap, agSnap] = await Promise.all([
+  const [ledgerSnap, billSnap, paySnap, memSnap, tenSnap, comSnap, elecSnap, taxSnap, mdocSnap, issSnap, agSnap] = await Promise.all([
     F.getDocs(F.collection(db, 'units', fileUnit, 'ledger')),
     F.getDocs(F.query(F.collection(db, 'bills'), F.where('unitId', '==', fileUnit))),
     F.getDocs(F.query(F.collection(db, 'payments'), F.where('unitId', '==', fileUnit))),
@@ -4758,12 +4780,14 @@ async function loadUnitFile() {
     F.getDocs(F.collection(db, 'units', fileUnit, 'electricity')).catch(() => ({ docs: [] })),
     F.getDocs(F.collection(db, 'units', fileUnit, 'propertyTax')).catch(() => ({ docs: [] })),
     F.getDocs(F.collection(db, 'units', fileUnit, 'memberDocs')).catch(() => ({ docs: [] })),
+    F.getDocs(F.collection(db, 'units', fileUnit, 'issues')).catch(() => ({ docs: [] })),
     F.getDocs(F.query(F.collection(db, 'memberAgreements'), F.where('unit', '==', fileUnit))).catch(() => ({ docs: [] }))
   ]);
   ufCache.members = memSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.admissionDate || '').localeCompare(a.admissionDate || ''));
   ufCache.tenants = tenSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.from || '').localeCompare(a.from || ''));
   ufCache.comms = comSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   ufCache.electricity = elecSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.billMonth || '').localeCompare(a.billMonth || ''));
+  ufCache.issues = issSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   ufCache.propertyTax = taxSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.year || '').localeCompare(a.year || ''));
   const signs = commercialSigns(u, ufCache);
   const kindOrder = Object.keys(MEMBER_DOC_KINDS);
@@ -4839,10 +4863,24 @@ async function loadUnitFile() {
   // Communication
   $('#uf-comms').innerHTML = ufCache.comms.map((c) => `<tr>
     <td>${dd(c.date)}</td><td>${esc(c.channel || '')}${c.kind ? `<span class="sub">${esc(c.kind)}</span>` : ''}</td><td>${esc(c.direction || '')}</td>
-    <td><strong>${esc(c.subject)}</strong>${c.summary ? `<span class="sub">${esc(c.summary)}</span>` : ''}${linkHTML(c.docLink)}${docChips('comms', c)}</td>
+    <td><strong>${esc(c.subject)}</strong>${c.person ? `<span class="sub">${esc(c.person)}</span>` : ''}${c.summary ? `<span class="sub">${esc(c.summary)}</span>` : ''}${linkHTML(c.docLink)}${docChips('comms', c)}</td>
     <td>${esc(c.refNo || '')}</td><td>${c.followUp ? `<span class="${c.followUp <= today ? 'pill warn' : ''}">${dd(c.followUp)}</span>` : ''}</td>
     <td>${editBtn('comms', c.id)}</td></tr>`).join('')
     || '<tr><td colspan="7" class="empty">No communication recorded.</td></tr>';
+
+  // Violations and site photos (4.0.5)
+  const openIssues = ufCache.issues.filter((r) => !ISSUE_DONE.includes(r.status));
+  $('#issues-count').hidden = !openIssues.length;
+  $('#issues-count').textContent = openIssues.length;
+  $('#uf-issues').innerHTML = ufCache.issues.map((r) => {
+    const open = !ISSUE_DONE.includes(r.status);
+    return `<tr><td>${dd(r.date)}${r.seenBy ? `<span class="sub">${esc(r.seenBy)}</span>` : ''}</td>
+    <td><strong>${esc(r.type || 'Other')}</strong>${r.description ? `<span class="sub">${esc(r.description)}</span>` : ''}</td>
+    <td>${esc(r.location || '')}</td>
+    <td><span class="pill ${open ? 'warn' : 'ok'}">${esc(r.status || 'Seen, no action yet')}</span>${r.noticeDate ? `<span class="sub">Notice ${dd(r.noticeDate)}${r.noticeRef ? `, ${esc(r.noticeRef)}` : ''}</span>` : ''}${r.rectifiedOn ? `<span class="sub">Rectified ${dd(r.rectifiedOn)}</span>` : ''}${r.action ? `<span class="sub">${esc(r.action)}</span>` : ''}</td>
+    <td>${r.complyBy ? `<span class="${open && r.complyBy < today ? 'pill warn' : ''}">${dd(r.complyBy)}</span>` : ''}</td>
+    <td>${docChips('issues', r) || '—'}</td><td>${editBtn('issues', r.id)}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="empty">Nothing recorded.</td></tr>';
 
   // Electricity and property tax (3.12)
   $('#uf-electricity').innerHTML = ufCache.electricity.map((r) => `<tr>
@@ -5079,7 +5117,7 @@ let recKind = null, recId = null;
 function openRecord(kind, id) {
   recKind = kind; recId = id || null;
   const def = RECORDS[kind];
-  const data = id ? ufCache[kind].find((r) => r.id === id) || {} : (kind === 'comms' ? { date: todayIST() } : {});
+  const data = id ? ufCache[kind].find((r) => r.id === id) || {} : (['comms', 'issues'].includes(kind) ? { date: todayIST(), ...(kind === 'issues' ? { status: 'Seen, no action yet' } : {}) } : {});
   $('#rec-title').textContent = `${id ? 'Edit' : 'Add'} ${def.title.toLowerCase()}: ${units.find((u) => u.id === fileUnit)?.unit || ''}`;
   $('#rec-fields').innerHTML = def.fields.map(([k, label, type, options, req, wide]) => {
     if (k === 'h') return `<h3>${esc(label)}</h3>`;
@@ -5094,6 +5132,8 @@ function openRecord(kind, id) {
   $('#rec-file-input').value = '';
   const ready = driveReady();
   $('#rec-file-input').disabled = !ready;
+  $('#rec-camera').disabled = !ready;
+  $('.rec-camera').hidden = !ready;
   $('#rec-files-note').textContent = ready ? `Kept in the Society’s Google Drive: Units › ${wingName()} › ${units.find((u) => u.id === fileUnit)?.unit || ''} › ${RECORD_FOLDER[kind]}.`
     : 'The Society’s Google Drive isn’t connected yet (Expenses → Set-up), so scans can’t be added.';
   renderRecFiles();
@@ -5350,6 +5390,25 @@ async function showBackupNote() {
   $('#uf-backup-now').hidden = !driveReady() || !canDo('unitRecords');
 }
 
+/** 4.0.5: every unit's violations not yet rectified or closed, oldest first. */
+async function checkAllIssues() {
+  const { F, db } = fb, out = [], today = todayIST();
+  for (let i = 0; i < units.length; i += 10) {
+    $('#is-all').textContent = `Checking ${Math.min(i + 10, units.length)} of ${units.length} units…`;
+    await Promise.all(units.slice(i, i + 10).map(async (u) => {
+      const s = await F.getDocs(F.collection(db, 'units', u.id, 'issues')).catch(() => ({ docs: [] }));
+      for (const d of s.docs) { const r = d.data(); if (!ISSUE_DONE.includes(r.status)) out.push({ u, r }); }
+    }));
+  }
+  $('#is-all').innerHTML = out.length
+    ? `<p><strong>${out.length}</strong> open:</p><div class="table-scroll"><table><thead><tr><th>Unit</th><th>Seen on</th><th>What</th><th>Status</th><th>Comply by</th><th></th></tr></thead><tbody>
+      ${out.sort((a, b) => (a.r.date || '').localeCompare(b.r.date || '')).map(({ u, r }) => `<tr><td>${esc(u.unit)}<span class="sub">${esc(u.name || '')}</span></td><td>${dd(r.date)}</td>
+        <td>${esc(r.type || 'Other')}${r.location ? `<span class="sub">${esc(r.location)}</span>` : ''}</td><td>${esc(r.status || 'Seen, no action yet')}</td>
+        <td>${r.complyBy ? `<span class="${r.complyBy < today ? 'pill warn' : ''}">${dd(r.complyBy)}</span>` : ''}</td>
+        <td><button class="btn btn-small" type="button" data-goto-unit="${esc(u.id)}">Open</button></td></tr>`).join('')}</tbody></table></div>`
+    : `<p class="ut-ok">No open violations in the ${units.length} unit files.</p>`;
+}
+
 /** Every unit: residential flats with signs of commercial use. */
 async function checkAllUnits() {
   const { F, db } = fb;
@@ -5373,7 +5432,7 @@ async function checkAllUnits() {
 
 function wireUnitFile() {
   $('#uf-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) showUfPane(b.dataset.pane); });
-  $('#rec-file-input').addEventListener('change', (e) => {
+  const addRecFiles = (e) => {
     for (const f of e.target.files) {
       if (!/^image\/|^application\/pdf$/.test(f.type)) { alert(`${f.name}: only photos and PDF files can be added.`); continue; }
       if (f.size > 15 * 1024 * 1024 && f.type === 'application/pdf') { alert(`${f.name} is larger than 15 MB.`); continue; }
@@ -5381,6 +5440,15 @@ function wireUnitFile() {
     }
     e.target.value = '';
     renderRecFiles();
+  };
+  $('#rec-file-input').addEventListener('change', addRecFiles);
+  $('#rec-camera').addEventListener('change', addRecFiles);   // 4.0.5: straight from the phone's camera
+  $('#is-check-all').addEventListener('click', (e) => busy(e.currentTarget, () => checkAllIssues().catch((err) => { $('#is-all').textContent = errorText(err); })));
+  $('#is-all').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-goto-unit]');
+    if (!b) return;
+    fileUnit = b.dataset.gotoUnit; sessionStorage.setItem('fileUnit', fileUnit);
+    loadUnitFile().then(() => { showUfPane('issues'); window.scrollTo(0, 0); }).catch((err) => alert(errorText(err)));
   });
   $('#rec-file-list').addEventListener('click', (e) => {
     const k = e.target.closest('[data-keep]'), dr = e.target.closest('[data-drop]');
@@ -5507,7 +5575,8 @@ function wireUnitFile() {
         let added = [];
         if (recNew.length) {
           const title = recKind === 'electricity' ? `MSEB ${rec.billMonth || ''} ${rec.consumerNo || ''}` : recKind === 'propertyTax' ? `Property tax ${rec.year || ''} ${rec.propertyNo || ''}`
-            : recKind === 'comms' ? `${rec.date || ''} ${rec.kind || rec.channel || ''} ${rec.subject || ''}` : recKind === 'tenants' ? `Tenancy ${rec.name || ''} ${rec.from || ''}` : `Member ${rec.name || ''}`;
+            : recKind === 'comms' ? `${rec.date || ''} ${rec.kind || rec.channel || ''} ${rec.subject || ''}`
+            : recKind === 'issues' ? `${rec.date || ''} ${String(rec.type || 'Site photo').split(' (')[0]}${rec.location ? ` ${rec.location}` : ''}` : recKind === 'tenants' ? `Tenancy ${rec.name || ''} ${rec.from || ''}` : `Member ${rec.name || ''}`;
           added = await uploadUnitScans(fb, { unitId: fileUnit, unitLabel: u.unit, wing: blockName(u.block), kind: recKind, title, files: recNew,
             onStep: (i, n) => setMsg(f, `Saving scan ${i} of ${n} to the Society’s Google Drive…`) });
         }
@@ -5521,7 +5590,10 @@ function wireUnitFile() {
         await loadUnitFile();
         if (recKind === 'tenants') await syncOccupancy();
         backupThisUnit(fileUnit);
-      } catch (err) { setMsg(f, esc(errorText(err))); }
+      } catch (err) {
+        const old = recKind === 'issues' && /Unknown kind of unit record/.test(errorText(err));
+        setMsg(f, old ? 'The Society’s Google Drive script is older than version 23, which keeps violation photos. Paste the new Code.gs into the script and deploy a new version (signed in as the Society’s Google account), then save again.' : esc(errorText(err)));
+      }
     });
   });
 }

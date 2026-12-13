@@ -1498,6 +1498,7 @@
         <button type="button" role="tab" data-pane="register" aria-selected="false">Year / month / day</button>
         <button type="button" role="tab" data-pane="cashbook" aria-selected="false">Cash book (past years)</button>
         <button type="button" role="tab" data-pane="vouchers" aria-selected="false">Vouchers to collect</button>
+        <button type="button" role="tab" data-pane="costs" aria-selected="false">Maintenance vs expenses</button>
         <button type="button" role="tab" data-pane="setup" aria-selected="false">Set-up</button>
       </div>
 
@@ -1622,6 +1623,28 @@
           <button class="btn btn-small" type="button" id="vc-csv">Export CSV</button>
         </form>
         <div id="vc-body"></div>
+      </div>
+
+      <!-- 4.3.0: maintenance billed and collected against the main running costs -->
+      <div class="exp-pane" data-pane="costs" hidden>
+        <h2>Maintenance vs expenses</h2>
+        <p class="print-only" id="cost-print-head"></p>
+        <p class="muted">What the Society billed and collected as maintenance against what it paid for its main running costs, year by year, or month by month for one year with the cost per unit per month: for revising the maintenance charge at the AGM or an SGM. Expenses are the approved ones by the date spent (contra apart); billed is from the bills made on this website (interest left out); collected is the receipts (cancelled ones left out). Years before the bills were made here show their audited income where loaded.</p>
+        <form class="filter-row" onsubmit="return false">
+          <label>Financial year<select id="cost-fy"><option value="">All years</option></select></label>
+          <button class="btn btn-small" type="button" id="cost-print">Print / save PDF</button>
+          <button class="btn btn-small" type="button" id="cost-csv">Export CSV</button>
+        </form>
+        <div id="cost-body" class="exp-register"></div>
+        <details class="glossary mt-sm" id="cost-groups-box"><summary>The costs compared (and the words that pick their expenses)</summary>
+          <form id="cost-groups-form" class="form" novalidate>
+            <p class="muted small-note">An expense belongs to the first cost whose words appear in its <em>paid to</em>, <em>head</em> or <em>what for</em>; the rest are “other expenses”. A cost shared by one wing only (such as that wing’s lift) is divided among that wing’s units for the cost per unit. The Chairman, Treasurer or Website administrator can change these.</p>
+            <div id="cost-groups"></div>
+            <div class="form-actions"><button class="btn btn-small" type="button" id="cost-add">+ Add a cost</button></div>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Save the costs</button></div>
+          </form>
+        </details>
       </div>
 
       <div class="exp-pane" data-pane="list" hidden>
@@ -2028,7 +2051,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.2.2</p>
+    <p class="muted mt" id="version-note">Software version 4.3.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="apv-dialog" aria-labelledby="apv-title">
       <form id="apv-form" class="form" method="dialog" novalidate>

@@ -537,6 +537,7 @@ body.admin .site-nav .who[hidden] { display: none; }
   body.printing-exp [data-tab=expenses] > *:not(.exp-pane), body.printing-exp .exp-pane form,
   body.printing-exp[data-print-pane=register] .exp-pane:not([data-pane=register]),
   body.printing-exp[data-print-pane=vouchers] .exp-pane:not([data-pane=vouchers]),
+  body.printing-exp[data-print-pane=costs] .exp-pane:not([data-pane=costs]), body.printing-exp #cost-groups-box,
   body.printing-exp [data-reg-open] { display: none !important; }
   body.printing-exp .exp-pane { display: block !important; }
   body.printing-exp details.glossary { display: block; } body.printing-exp details.glossary > * { display: block; }
@@ -567,3 +568,10 @@ body.admin .site-nav .who[hidden] { display: none; }
 .vc-year { margin-top: 1.2rem; break-inside: auto; }
 .vc-year h3 { margin-bottom: .2rem; }
 [hidden] + .help-q { display: none !important; }   /* no "?" beside a button that is hidden */
+
+/* 4.3.0: maintenance vs expenses */
+.cost-table td.cr-neg { color: var(--danger, #a52a2a); font-weight: 700; }
+.cost-table th { white-space: normal; min-width: 6.5rem; }
+.cost-group { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(14rem, 2fr) minmax(9rem, 1fr) auto; gap: .5rem; align-items: end; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 720px) { .cost-group { grid-template-columns: 1fr; } }
+@media print { body.printing-exp .cost-table { font-size: 9pt; } body.printing-exp .cost-table th { min-width: 0; } }

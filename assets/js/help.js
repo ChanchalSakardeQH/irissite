@@ -33,6 +33,9 @@ export const HELP = {
   '#exr-drive': ['Save to Society records', 'Saves this monthly report as a PDF in the Society’s records (Reports folder of that month).'],
   '#cb-save': ['Save this page', 'Records each line of this cash book page as an approved expense marked “cash book”, with the page scan and each voucher’s scan. Missing vouchers go to “Vouchers to collect”. One entry for the page goes in the activity trail; lines can be corrected or deleted later with a reason.'],
   '#pf-find': ['Find payments', 'Looks through the Tally books and the bank book for payments not yet in the register, and loads them into the grid to check. Nothing is saved until you press “Save this page”.'],
+  '#cost-print': ['Print / save PDF', 'Prints the maintenance vs expenses report shown (one year month by month, or all years), to put before the AGM or an SGM when revising the maintenance charge.'],
+  '#cost-csv': ['Export CSV', 'Downloads the same figures as a spreadsheet file (Excel opens it), with the audited years as separate rows.'],
+  '#cost-groups-form button[type=submit]': ['Save the costs', 'Saves the costs compared with maintenance and the words that pick their expenses. Only the Chairman, Treasurer or Website administrator can save; it is logged in the audit log.'],
   '#vc-print': ['Print / save PDF', 'Prints the list shown (choose “Save as PDF” in the print window), to hand over or keep as a checklist.'],
   // Members: applications and copies of records
   '#ar-approve': ['Approve', 'Gives the member what is ticked (the Society’s accounts and expenses until the date chosen, and/or all units’ dues). You are asked to confirm and give the reason; the member is emailed.'],

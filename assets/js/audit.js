@@ -47,6 +47,7 @@ export const ACTIONS = {
   'unit.measurements': ['Areas, inlets, vehicles, lifts saved', 'units'],
   'lift.add': ['Lift expense added', 'units'],
   'expense.cashbook': ['Cash book page recorded', 'settings'],
+  'settings.costGroups': ['Costs compared with maintenance changed', 'settings'],
   'expense.cashbookEdit': ['Cash book entry corrected', 'settings'],
   'expense.cashbookDelete': ['Cash book entry deleted', 'settings'],
   'lift.delete': ['Lift expense deleted', 'units'],

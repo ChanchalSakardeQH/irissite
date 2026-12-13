@@ -84,7 +84,7 @@ function wireRegister() {
   $('#reg-print').addEventListener('click', () => printPane('register'));
 }
 
-function printPane(pane) {
+export function printPane(pane) {
   document.body.classList.add('printing-exp');
   document.body.dataset.printPane = pane;
   const done = () => { document.body.classList.remove('printing-exp'); delete document.body.dataset.printPane; window.removeEventListener('afterprint', done); };

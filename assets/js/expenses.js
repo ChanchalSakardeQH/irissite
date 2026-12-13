@@ -18,6 +18,7 @@ import { LIFT_KINDS, LIFT_GROUPS, LIFT_ALL, liftsOf, liftLabel } from './billing
 import { MODES, VOUCHERS, voucherState } from './expregister.js';
 import { initCashbook, renderRegister, renderVouchers, editEntry, fillHeads, registerDirty, loadRegister, prefillDefaults, printPane } from './cashbook.js';
 import { initCostReport, renderCostReport } from './costreport.js';
+import { initSelfCheques, renderSelfCheques } from './selfcheques.js';
 
 export const EXPENSE_HEADS = [
   'Housekeeping and cleaning', 'Security', 'Electricity', 'Water and tanker', 'Lift maintenance and repair',
@@ -190,6 +191,7 @@ export function initExpenses(c) {
   initCashbook({ ...ctx, can, uid: myUid, uploadFiles, openExpense: (e) => openExpense(e), filesReady: () => Boolean(filesCfg?.scriptUrl),
     reloadList: () => loadList().then(() => { if (!$('.exp-pane[data-pane=list]').hidden) renderList(); }) });
   initCostReport({ ...ctx, can, uid: myUid, loadRegister, printPane });   // 4.3.0
+  initSelfCheques({ ...ctx, can, uid: myUid, loadRegister, printPane });   // 4.4.0
 }
 
 function showPane(id) {
@@ -201,6 +203,7 @@ function showPane(id) {
   if (id === 'report') renderReport();
   if (id === 'register') renderRegister().catch((err) => { $('#reg-body').textContent = ctx.errorText(err); });
   if (id === 'costs') renderCostReport(true);
+  if (id === 'selfchq') renderSelfCheques(true);
   if (id === 'vouchers') renderVouchers().catch((err) => { $('#vc-body').textContent = ctx.errorText(err); });
   if (id === 'cashbook') { fillHeads(EXPENSE_HEADS); loadRegister().then(prefillDefaults).catch(() => {}); }
   if (id === 'setup' && filesCfg?.scriptUrl && !$('#exp-setup').scriptUrl.value) $('#exp-setup').scriptUrl.value = filesCfg.scriptUrl;
@@ -233,6 +236,7 @@ export async function loadExpenses() {
   $('.exp-tabs [data-pane=register]').hidden = !seesAll();
   $('.exp-tabs [data-pane=vouchers]').hidden = !seesAll();
   $('.exp-tabs [data-pane=costs]').hidden = !seesAll();
+  $('.exp-tabs [data-pane=selfchq]').hidden = !seesAll();
   $('.exp-tabs [data-pane=cashbook]').hidden = !can('committee');
   registerDirty();
   $('#exp-not-connected').hidden = Boolean(filesCfg?.scriptUrl);

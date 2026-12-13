@@ -1499,6 +1499,7 @@
         <button type="button" role="tab" data-pane="cashbook" aria-selected="false">Cash book (past years)</button>
         <button type="button" role="tab" data-pane="vouchers" aria-selected="false">Vouchers to collect</button>
         <button type="button" role="tab" data-pane="costs" aria-selected="false">Maintenance vs expenses</button>
+        <button type="button" role="tab" data-pane="selfchq" aria-selected="false">Self cheques</button>
         <button type="button" role="tab" data-pane="setup" aria-selected="false">Set-up</button>
       </div>
 
@@ -1645,6 +1646,23 @@
             <div class="form-actions"><button class="btn btn-primary" type="submit">Save the costs</button></div>
           </form>
         </details>
+      </div>
+
+      <!-- 4.4.0: every cash withdrawal (self cheque, ATM), tagged with its purpose -->
+      <div class="exp-pane" data-pane="selfchq" hidden>
+        <h2>Self cheques and cash withdrawals</h2>
+        <p class="print-only" id="sc-print-head"></p>
+        <p class="muted">Every withdrawal of cash from the Society’s bank (self cheques, ATM, cash withdrawn), from the bank book, the Tally books and the cash book, each once. Tag what the cash was for, who took it and whether it is accounted for, and add details whenever they come to light; every change is kept with who made it and when. The Chairman, Treasurer or Website administrator can tag.</p>
+        <p class="muted small-note" id="sc-src-note"></p>
+        <form class="filter-row" onsubmit="return false">
+          <label>Financial year<select id="sc-fy"><option value="">All years</option></select></label>
+          <label>Purpose<select id="sc-purpose"><option value="">All purposes</option></select></label>
+          <label>Status<select id="sc-status"><option value="">Any</option><option value="open">To account for</option><option value="ask">Ask the previous committee</option><option value="accounted">Accounted for</option></select></label>
+          <label>Search<input type="search" id="sc-q" placeholder="Cheque no., amount, name, words"></label>
+          <button class="btn btn-small" type="button" id="sc-print">Print / save PDF</button>
+          <button class="btn btn-small" type="button" id="sc-csv">Export CSV</button>
+        </form>
+        <div id="sc-body" class="exp-register"></div>
       </div>
 
       <div class="exp-pane" data-pane="list" hidden>
@@ -2051,8 +2069,35 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.3.0</p>
+    <p class="muted mt" id="version-note">Software version 4.4.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
+    <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
+      <h2 id="sc-title">Cash withdrawal</h2>
+      <dl class="facts" id="sc-facts"></dl>
+      <form id="sc-form" class="form" novalidate>
+        <datalist id="sc-purposes"></datalist>
+        <label>Purpose <span class="muted">(choose or type your own)</span><input type="text" name="purpose" list="sc-purposes" maxlength="80" autocomplete="off"></label>
+        <div class="form-row">
+          <label>Taken by <span class="muted">(who encashed it)</span><input type="text" name="takenBy" maxlength="80"></label>
+          <label>Status<select name="status"><option value="open">To account for</option><option value="ask">Ask the previous committee</option><option value="accounted">Accounted for (vouchers seen)</option></select></label>
+          <label>Accounted for (₹)<input type="text" name="accounted" inputmode="decimal" maxlength="14"></label>
+        </div>
+        <label>Details <span class="muted">(what it was spent on, vouchers, meeting resolution…)</span><textarea name="details" rows="3" maxlength="2000"></textarea></label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit" id="sc-save">Save</button></div>
+      </form>
+      <h3>Details added over time</h3>
+      <ul class="sc-notes" id="sc-notes"></ul>
+      <form id="sc-note-form" class="form" novalidate>
+        <label>Add a detail<textarea name="note" rows="2" maxlength="1000" placeholder="e.g. 12/01/2027: Mr Kale (old treasurer) says ₹ 8,000 went to the Diwali bonus of the guards; vouchers with him"></textarea></label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn" type="submit" id="sc-note-add">Add</button></div>
+      </form>
+      <h3>Cash spent after it</h3>
+      <div id="sc-cash"></div>
+      <div class="form-actions"><button class="btn" type="button" id="sc-close">Close</button></div>
+    </dialog>
+
     <dialog id="apv-dialog" aria-labelledby="apv-title">
       <form id="apv-form" class="form" method="dialog" novalidate>
         <h2 id="apv-title">Approve?</h2>

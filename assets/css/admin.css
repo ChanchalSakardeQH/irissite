@@ -538,6 +538,7 @@ body.admin .site-nav .who[hidden] { display: none; }
   body.printing-exp[data-print-pane=register] .exp-pane:not([data-pane=register]),
   body.printing-exp[data-print-pane=vouchers] .exp-pane:not([data-pane=vouchers]),
   body.printing-exp[data-print-pane=costs] .exp-pane:not([data-pane=costs]), body.printing-exp #cost-groups-box,
+  body.printing-exp[data-print-pane=selfchq] .exp-pane:not([data-pane=selfchq]), body.printing-exp [data-pane=selfchq] .filter-row, body.printing-exp [data-sc-open],
   body.printing-exp [data-reg-open] { display: none !important; }
   body.printing-exp .exp-pane { display: block !important; }
   body.printing-exp details.glossary { display: block; } body.printing-exp details.glossary > * { display: block; }
@@ -575,3 +576,11 @@ body.admin .site-nav .who[hidden] { display: none; }
 .cost-group { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(14rem, 2fr) minmax(9rem, 1fr) auto; gap: .5rem; align-items: end; padding: .5rem 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 720px) { .cost-group { grid-template-columns: 1fr; } }
 @media print { body.printing-exp .cost-table { font-size: 9pt; } body.printing-exp .cost-table th { min-width: 0; } }
+
+/* 4.4.0: self cheques */
+.sc-table tr.sc-untagged td { background: color-mix(in srgb, var(--warn, #c98a00) 8%, transparent); }
+.sc-table .sc-text { max-width: 22rem; font-size: .9em; }
+.sc-summary { margin: .5rem 0; }
+.sc-notes { list-style: none; padding: 0; margin: .25rem 0 .75rem; max-height: 14rem; overflow: auto; }
+.sc-notes li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
+#sc-dialog { max-width: min(52rem, 96vw); }

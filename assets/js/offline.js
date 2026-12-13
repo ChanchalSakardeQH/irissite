@@ -61,7 +61,7 @@ export function requireOnline() {
  * Reads the audited accounts and every Society document (all parts) so they open without internet.
  * Runs at most once every 12 hours, only in the app and only while online. Never throws.
  */
-export async function saveForOffline(fb, { force = false } = {}) {
+export async function saveForOffline(fb, { force = false, ids = null, accounts = true } = {}) {
   if (!inApp || !navigator.onLine || !fb) return { skipped: true };
   try {
     const last = localStorage.getItem(DOCS_KEY);
@@ -70,10 +70,12 @@ export async function saveForOffline(fb, { force = false } = {}) {
   const { F, db } = fb;
   let docs = 0;
   try {
-    await F.getDocs(F.collection(db, 'auditYears')).catch(() => null);
-    const list = await F.getDocs(F.collection(db, 'archiveDocs'));
-    for (const d of list.docs) {
-      await F.getDocs(F.collection(db, 'archiveDocs', d.id, 'parts'));
+    if (accounts) await F.getDocs(F.collection(db, 'auditYears')).catch(() => null);
+    // 4.2.0: a member keeps only the documents given to them as copies of the Society's records (ids)
+    const list = ids ? ids : (await F.getDocs(F.collection(db, 'archiveDocs'))).docs.map((d) => d.id);
+    for (const id of list) {
+      await F.getDoc(F.doc(db, 'archiveDocs', id)).catch(() => null);
+      await F.getDocs(F.collection(db, 'archiveDocs', id, 'parts')).catch(() => null);
       docs++;
     }
     try { localStorage.setItem(DOCS_KEY, new Date().toISOString()); } catch { /* ignore */ }

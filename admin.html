@@ -948,11 +948,12 @@
       <h1>Member access</h1>
       <div class="callout notify-box" id="member-notice" hidden></div>
       <section class="callout ar-box" id="ar-box" aria-labelledby="ar-title">
-        <h2 id="ar-title">Applications to view the Society’s accounts <span class="count" id="ar-count"></span></h2>
+        <h2 id="ar-title">Applications to view the Society’s accounts, and requests for copies of records <span class="count" id="ar-count"></span></h2>
+        <p class="small-note">Copies of records (Section 32(2) of the MCS Act, 1960): tell the member the fee, record it when paid, then give the copies within one month of the payment. The date they are due by is shown, in red once it has passed.</p>
         <p class="small-note">Members apply from their portal page; the application is emailed to the Society. The <strong>Chairman, Treasurer or Accountant</strong> decides it, and the member is emailed the decision. Under Section 32 of the MCS Act 1960 (and model bye-law 23) a member may inspect the Society’s books and records and get copies on paying the fees: refuse only with a reason, for example that the applicant is not a member of the Society. Other units’ maintenance amounts are not a member’s right under Section 32; give them only where the committee has decided to.</p>
         <p class="small-note" id="ar-who"></p>
         <div class="table-scroll"><table>
-          <thead><tr><th>Applied on</th><th>Member</th><th>Asked to see</th><th>Purpose</th><th></th></tr></thead>
+          <thead><tr><th>Applied on</th><th>Member</th><th>Asked to see</th><th>Purpose / where it stands</th><th></th></tr></thead>
           <tbody id="ar-rows"></tbody>
         </table></div>
         <details class="mt-sm" id="ar-done-box"><summary>Decided applications <span class="muted" id="ar-done-count"></span></summary>
@@ -968,11 +969,33 @@
           <h2 id="ar-dialog-title">Application</h2>
           <p class="muted small-note" id="ar-dialog-sub"></p>
           <p id="ar-dialog-purpose"></p>
+          <div id="ar-records" hidden>
+            <p class="callout small-note" id="ar-rec-asked"></p>
+            <fieldset id="ar-step-fee"><legend>1. Tell the member the fee</legend>
+              <div class="form-row"><label>Fee (₹)<input type="number" name="feeAmount" min="0" step="1" inputmode="numeric"></label>
+              <label>How to pay<input type="text" name="feeNote" maxlength="300" placeholder="e.g. at the office, or UPI to the Society’s account; mention the request no."></label></div>
+              <div class="form-actions"><button class="btn btn-primary" type="button" id="ar-fee-ask">Ask for the fee</button></div>
+            </fieldset>
+            <fieldset id="ar-step-paid"><legend>2. Fee paid</legend>
+              <div class="form-row"><label>Paid on<input type="date" name="feePaidOn"></label>
+              <label>Receipt no.<input type="text" name="feeReceipt" maxlength="40"></label></div>
+              <p class="small-note muted">The copies are then due within one month of this date.</p>
+              <div class="form-actions"><button class="btn btn-primary" type="button" id="ar-fee-paid">Record the fee paid</button></div>
+            </fieldset>
+            <fieldset id="ar-step-give"><legend>3. Give the copies</legend>
+              <p class="small-note muted">Tick the documents the member may open on their page (from Documents), and/or note the copies given on paper.</p>
+              <div id="ar-docs" class="ar-docs"></div>
+              <label>Open on the member’s page<select name="docsUntil">
+                <option value="30">For 30 days</option><option value="90">For 3 months</option><option value="365">For a year</option><option value="">No end date</option></select></label>
+              <label>Copies given on paper <span class="muted">(optional)</span><input type="text" name="paperNote" maxlength="300" placeholder="e.g. certified copies handed over on 12/01/2027"></label>
+              <div class="form-actions"><button class="btn btn-primary" type="button" id="ar-give">Give the copies</button></div>
+            </fieldset>
+          </div>
           <fieldset class="ar-grant"><legend>Give access to</legend>
-            <label class="check"><input type="checkbox" name="grant" value="accounts"> The Society’s audited accounts and documents</label>
+            <label class="check"><input type="checkbox" name="grant" value="accounts"> The Society’s audited accounts and expenses</label>
             <label class="check"><input type="checkbox" name="grant" value="allDues"> Maintenance amounts of all units</label>
           </fieldset>
-          <label>Audited accounts and documents visible<select name="until">
+          <label id="ar-until-wrap">Audited accounts and expenses visible<select name="until">
             <option value="">Until the committee withdraws it</option>
             <option value="fy">Until 31 March (end of this financial year)</option>
             <option value="90">For 3 months</option>
@@ -2003,7 +2026,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.1.1</p>
+    <p class="muted mt" id="version-note">Software version 4.2.0</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

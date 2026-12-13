@@ -3283,12 +3283,28 @@ function wireCommittee() {
 }
 
 /* ----- 3.18: what a member sees beyond their own unit; applications to view the Society's accounts ----- */
-const VIEW_WHAT = { accounts: 'Society’s audited accounts and documents', allDues: 'Maintenance amounts of all units' };
+const VIEW_WHAT = { accounts: 'Society’s audited accounts and expenses', allDues: 'Maintenance amounts of all units',
+  records: 'Copies of the Society’s records (Section 32(2))' };
+// 4.2.0: requests for copies of records: pending → fee asked → fee paid → copies given (or not approved)
+const AR_OPEN = ['pending', 'feeAsked', 'feePaid'];
+const arRecords = (a) => (a.what || []).includes('records');
+const ddmmyy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const addMonthIso = (iso) => { const d = new Date(`${iso}T00:00:00Z`); const m = d.getUTCMonth(); d.setUTCMonth(m + 1); if (d.getUTCMonth() !== (m + 1) % 12) d.setUTCDate(0); return d.toISOString().slice(0, 10); };
+function arStage(a) {
+  if (!arRecords(a)) return '';
+  const today = isoIST(new Date());
+  if (a.status === 'pending') return '<span class="sub"><strong>Fee not yet told</strong></span>';
+  if (a.status === 'feeAsked') return `<span class="sub">Fee ₹ ${esc(String(a.feeAmount))} asked${a.stepByName ? ` by ${esc(a.stepByName)}` : ''}; waiting for payment</span>`;
+  if (a.status === 'feePaid') return `<span class="sub">Fee paid ${ddmmyy(a.feePaidOn)}${a.feeReceipt ? `, receipt ${esc(a.feeReceipt)}` : ''}</span><span class="sub ${a.furnishBy < today ? 'ag-no' : ''}"><strong>Copies due by ${ddmmyy(a.furnishBy)}</strong>${a.furnishBy < today ? ' (overdue)' : ''}</span>`;
+  return '';
+}
 const isoIST = (d) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
 function accountsValid(p) { const u = tsDate(p.accountsUntil); return p.societyAccounts === true && (!u || u > new Date()); }
 function viewExtras(p) {
   const out = [];
   if (p.seeAllDues === true) out.push('+ all units’ amounts');
+  const recs = Object.values(p.docGrants || {}).filter((g) => g === true || (tsDate(g) && tsDate(g) > new Date())).length;
+  if (recs) out.push(`+ ${recs} record cop${recs === 1 ? 'y' : 'ies'}`);
   if (p.societyAccounts === true) out.push(accountsValid(p) ? `+ Society accounts${tsDate(p.accountsUntil) ? ` till ${whenShort(p.accountsUntil)}` : ''}` : `Society accounts ended ${whenShort(p.accountsUntil)}`);
   return out.map((t) => `<span class="view-extra">${esc(t)}</span>`).join('');
 }
@@ -3298,18 +3314,19 @@ async function loadAccessApps() {
   const { F, db } = fb;
   const snap = await F.getDocs(F.collection(db, 'accessRequests')).catch(() => ({ docs: [] }));
   accessApps = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (tsDate(b.at) || 0) - (tsDate(a.at) || 0));
-  const pend = accessApps.filter((a) => a.status === 'pending').reverse(), done = accessApps.filter((a) => a.status !== 'pending');
+  const pend = accessApps.filter((a) => AR_OPEN.includes(a.status)).reverse(), done = accessApps.filter((a) => !AR_OPEN.includes(a.status));
   $('#ar-count').textContent = pend.length ? `(${pend.length} waiting)` : '';
   $('#ar-who').textContent = isApprover() ? `You can decide these applications as ${me.role}.` : 'Only the Chairman, Treasurer or Accountant can decide these applications.';
   const what = (a) => esc((a.what || []).map((w) => VIEW_WHAT[w] || w).join('; '));
   const who = (a) => `<strong>${esc(a.name)}</strong> <span class="muted">${esc(memberUnitLabel(a.unit))}</span>${a.relation ? `<br><span class="muted">${esc(relationLabel(a.relation))}</span>` : ''}<br><a href="mailto:${esc(a.email)}">${esc(a.email)}</a>${a.mobile ? ` · <a href="tel:+91${esc(a.mobile)}">+91 ${esc(a.mobile)}</a>` : ''}`;
   const mail = (a) => a.mailed === true ? '<span class="ar-mail">Emailed to the Society</span>' : a.mailNote ? `<span class="ar-mail">Not emailed: ${esc(a.mailNote)}</span>` : '';
-  $('#ar-rows').innerHTML = pend.map((a) => `<tr><td>${whenShort(a.at)}${mail(a)}</td><td>${who(a)}</td><td>${what(a)}</td><td>${esc(a.purpose)}</td>
+  $('#ar-rows').innerHTML = pend.map((a) => `<tr><td>${whenShort(a.at)}${mail(a)}</td><td>${who(a)}</td><td>${what(a)}${a.records ? `<span class="sub">${esc(a.records)}</span>` : ''}</td><td>${esc(a.purpose)}${arStage(a)}</td>
       <td>${isApprover() ? `<button class="btn btn-small btn-primary" type="button" data-ar="${esc(a.id)}">Decide</button>` : '<span class="muted">Waiting</span>'}</td></tr>`).join('')
     || '<tr><td colspan="5" class="empty">No applications waiting.</td></tr>';
   $('#ar-done-count').textContent = done.length ? `(${done.length})` : '';
-  $('#ar-done').innerHTML = done.map((a) => `<tr><td>${whenShort(a.at)}</td><td>${who(a)}</td><td>${what(a)}<br><small class="muted">${esc(a.purpose)}</small></td>
-      <td>${a.status === 'approved' ? `<span class="ag-ok">Approved</span>${a.granted && a.granted.length < (a.what || []).length ? `<span class="sub">Given: ${esc(a.granted.map((w) => VIEW_WHAT[w]).join('; '))}</span>` : ''}${a.until ? `<span class="sub">Until ${whenShort(a.until)}</span>` : ''}`
+  $('#ar-done').innerHTML = done.map((a) => `<tr><td>${whenShort(a.at)}</td><td>${who(a)}</td><td>${what(a)}${a.records ? `<br><small>${esc(a.records)}</small>` : ''}<br><small class="muted">${esc(a.purpose)}</small></td>
+      <td>${a.status === 'approved' && arRecords(a) ? `<span class="ag-ok">Copies given</span>${(a.grantedDocs || []).length ? `<span class="sub">${a.grantedDocs.length} document(s) on the member’s page${a.until ? ` until ${whenShort(a.until)}` : ''}</span>` : ''}${a.paperNote ? `<span class="sub">${esc(a.paperNote)}</span>` : ''}${a.feePaidOn ? `<span class="sub">Fee ₹ ${esc(String(a.feeAmount))} paid ${ddmmyy(a.feePaidOn)}; due by ${ddmmyy(a.furnishBy)}</span>` : ''}`
+        : a.status === 'approved' ? `<span class="ag-ok">Approved</span>${a.granted && a.granted.length < (a.what || []).length ? `<span class="sub">Given: ${esc(a.granted.map((w) => VIEW_WHAT[w]).join('; '))}</span>` : ''}${a.until ? `<span class="sub">Until ${whenShort(a.until)}</span>` : ''}`
         : a.status === 'rejected' ? '<span class="ag-no">Not approved</span>' : '<span class="muted">Withdrawn by the member</span>'}
         ${a.decidedByName ? `<span class="sub">${esc(a.decidedByName)}${a.decidedRole ? `, ${esc(a.decidedRole)}` : ''}, ${whenShort(a.decidedAt)}</span>` : ''}${a.reason ? `<span class="sub">${esc(a.reason)}</span>` : ''}</td></tr>`).join('')
     || '<tr><td colspan="4" class="empty">None yet.</td></tr>';
@@ -3325,7 +3342,77 @@ function openAccessApp(id) {
   $('#ar-dialog-purpose').textContent = `Purpose: ${a.purpose}`;
   $$('[name=grant]', f).forEach((c) => { c.checked = (a.what || []).includes(c.value); });
   $('#ar-date-wrap').hidden = true;
+  // 4.2.0: a request for copies of records: its three steps instead of the access choices
+  const rec = arRecords(a);
+  $('#ar-records').hidden = !rec;
+  $('.ar-grant', f).hidden = rec; $('#ar-until-wrap').hidden = rec; $('#ar-approve').hidden = rec;
+  if (rec) {
+    $('#ar-rec-asked').textContent = `Records asked for: ${a.records || ''}`;
+    $('#ar-step-fee').disabled = a.status !== 'pending';
+    $('#ar-step-paid').disabled = a.status !== 'feeAsked';
+    $('#ar-step-give').disabled = !['feeAsked', 'feePaid'].includes(a.status);
+    if (a.status !== 'pending') { f.feeAmount.value = a.feeAmount ?? ''; f.feeNote.value = a.feeNote || ''; }
+    if (a.status === 'feePaid') { f.feePaidOn.value = a.feePaidOn || ''; f.feeReceipt.value = a.feeReceipt || ''; }
+    else f.feePaidOn.value = isoIST(new Date());
+    $('#ar-docs').innerHTML = '<p class="muted small-note">Loading the documents…</p>';
+    listArchive(fb).then((list) => {
+      $('#ar-docs').innerHTML = list.map((d) => `<label class="check"><input type="checkbox" name="doc" value="${esc(d.id)}"> ${esc(d.title)}${d.fy ? ` <span class="muted">(${esc(d.fy)})</span>` : ''}</label>`).join('')
+        || '<p class="muted small-note">No documents in Documents yet: upload them there, or give paper copies.</p>';
+    }).catch((err) => { $('#ar-docs').textContent = errorText(err); });
+  }
   $('#ar-dialog').showModal();
+}
+/** 4.2.0: one step of a request for copies of records; the member is emailed at each step. */
+async function arRecordsStep(step, btn) {
+  const f = $('#ar-form'), a = arCurrent, { F, db } = fb;
+  if (!a) return;
+  setMsg(f, '');
+  const by = { stepBy: uid, stepByName: me?.name || '', stepRole: me?.role || '', stepAt: F.serverTimestamp() };
+  let patch, user = null, done;
+  if (step === 'fee') {
+    const amt = Number(f.feeAmount.value);
+    if (f.feeAmount.value === '' || !(amt >= 0)) return setMsg(f, 'Write the fee (0 if none).');
+    patch = { status: 'feeAsked', feeAmount: Math.round(amt), feeNote: f.feeNote.value.trim().slice(0, 300), ...by };
+    done = `Fee of ₹ ${Math.round(amt)} asked`;
+  } else if (step === 'paid') {
+    const d = f.feePaidOn.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > isoIST(new Date())) return setMsg(f, 'Choose the date the fee was paid.');
+    patch = { status: 'feePaid', feePaidOn: d, feeReceipt: f.feeReceipt.value.trim().slice(0, 40), furnishBy: addMonthIso(d), ...by };
+    done = `Fee recorded as paid on ${ddmmyy(d)}; the copies are due by ${ddmmyy(addMonthIso(d))}`;
+  } else {
+    const ids = $$('[name=doc]:checked', f).map((c) => c.value), paper = f.paperNote.value.trim().slice(0, 300);
+    if (!ids.length && !paper) return setMsg(f, 'Tick the documents to give, or note the copies given on paper.');
+    if (a.status === 'feeAsked' && Number(a.feeAmount) > 0 && !confirm('The fee is not recorded as paid yet. Give the copies anyway?')) return;
+    const days = f.docsUntil.value;
+    const until = days ? F.Timestamp.fromDate(new Date(`${isoIST(new Date(Date.now() + Number(days) * 864e5))}T23:59:59+05:30`)) : null;
+    patch = { status: 'approved', granted: ['records'], grantedDocs: ids, until, paperNote: paper, reason: '',
+      decidedBy: uid, decidedByName: me?.name || '', decidedRole: me?.role || '', decidedAt: F.serverTimestamp() };
+    if (ids.length) {
+      const u = await F.getDoc(F.doc(db, 'users', a.uid));
+      const grants = { ...((u.exists() && u.data().docGrants) || {}) };
+      ids.forEach((id) => { grants[id] = until || true; });
+      user = { docGrants: grants, accessBy: uid, accessByName: me?.name || '', accessAt: F.serverTimestamp() };
+    }
+    done = `Copies given${ids.length ? `: ${ids.length} document(s) on the member’s page` : ''}${paper ? '; paper copies noted' : ''}`;
+  }
+  await busy(btn, async () => {
+    try {
+      const batch = F.writeBatch(db);
+      batch.update(F.doc(db, 'accessRequests', a.id), patch);
+      if (user) batch.update(F.doc(db, 'users', a.uid), user);
+      await batch.commit();
+      $('#ar-dialog').close();
+      const msg = $('#ar-msg');
+      msg.className = 'form-msg ok';
+      msg.textContent = `${done}: ${a.name}, ${memberUnitLabel(a.unit)}.`;
+      try {
+        await loadDriveCfg(fb);
+        if (driveReady()) { const r = await driveCall(fb, 'accessDecision', { requestId: a.id }); msg.textContent += ` Emailed to ${r.to}.`; }
+        else msg.textContent += ' Not emailed: the Society’s Google Drive isn’t connected; please tell the member.';
+      } catch (err) { msg.className = 'form-msg'; msg.textContent += ` Not emailed (${errorText(err)}); please tell the member.`; }
+      await loadMembers();
+    } catch (err) { setMsg(f, esc(errorText(err))); }
+  });
 }
 function untilFromForm(f) {
   const v = f.until.value, now = new Date();
@@ -3376,6 +3463,9 @@ function wireAccessApps() {
   $('#ar-box').addEventListener('click', (e) => { const b = e.target.closest('[data-ar]'); if (b) openAccessApp(b.dataset.ar); });
   $('#ar-form [name=until]').addEventListener('change', (e) => { $('#ar-date-wrap').hidden = e.target.value !== 'date'; });
   $('#ar-approve').addEventListener('click', (e) => decideAccessApp(true, e.currentTarget));
+  $('#ar-fee-ask').addEventListener('click', (e) => arRecordsStep('fee', e.currentTarget));
+  $('#ar-fee-paid').addEventListener('click', (e) => arRecordsStep('paid', e.currentTarget));
+  $('#ar-give').addEventListener('click', (e) => arRecordsStep('give', e.currentTarget));
   $('#ar-reject').addEventListener('click', (e) => decideAccessApp(false, e.currentTarget));
   $('#ar-dialog [data-close]').addEventListener('click', () => $('#ar-dialog').close());
 }

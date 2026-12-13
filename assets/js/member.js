@@ -9,7 +9,7 @@ import { ddmmyyyy, monthLabel, money, todayIST } from './billing-core.js';
 import { mergeLedger } from './accounts.js';
 import { SELF_REGISTER_ROLES, rolePolicy, PERM_LABEL } from './staff.js';
 import { loadPastReceipts, preLedger } from './pastreceipts.js';
-import { loadAuditYears, listArchive, openArchiveDoc, archiveBlob, yearEndRows } from './archive.js';
+import { loadAuditYears, openArchiveDoc, archiveBlob, yearEndRows } from './archive.js';
 import { agreementHTML, declarationFor, requiredVersion } from './memberagreement.js';
 import { loadMyAgreements, istText, titleOf, KINDS } from './agreementsarchive.js';
 import { RATE_HISTORY } from './defaults.js';
@@ -237,7 +237,7 @@ async function onUser(user) {
     showPanel('account');
     await loadAccount();
     // In the app: note when this was loaded, and keep the Society documents on the phone too.
-    if (navigator.onLine) { markSaved(); if (seesAccounts()) saveForOffline(fb).catch(() => {}); }
+    if (navigator.onLine) { markSaved(); if (seesAccounts() || grantedDocIds().length) saveForOffline(fb, { ids: grantedDocIds(), accounts: seesAccounts() }).catch(() => {}); }
     return;
   }
   renderStatus(user);
@@ -493,7 +493,7 @@ async function acceptAgreement(e) {
       showPanel('account');
       await loadAccount();
       setMsg($('#md-msg'), sent?.held ? 'Thank you. Your acceptance is recorded, and a copy is kept in the Society’s records for your unit (My unit’s documents).' : sent?.emailed ? `Thank you. Your copy of the agreement has been emailed to ${user.email}.` : 'Thank you. Your acceptance is recorded; your copy will be emailed to you shortly.', true);
-      if (navigator.onLine) { markSaved(); if (seesAccounts()) saveForOffline(fb).catch(() => {}); }
+      if (navigator.onLine) { markSaved(); if (seesAccounts() || grantedDocIds().length) saveForOffline(fb, { ids: grantedDocIds(), accounts: seesAccounts() }).catch(() => {}); }
     } catch (err) { setMsg(f, errorText(err)); }
   });
 }
@@ -673,6 +673,7 @@ function wireMemberDocs() {
   $('#md-cancel').addEventListener('click', () => $('#md-dialog').close());
   $('#md-form').addEventListener('submit', (e) => saveMd(e));
   $('#sa-req-form').addEventListener('submit', (e) => sendAccessRequest(e));
+  $('#sa-req-form [name=what][value=records]').addEventListener('change', (e) => { $('#sa-records-wrap').hidden = !e.target.checked; });
   wireMemberExpenses();
   $('#md-file-input').addEventListener('change', (e) => {
     for (const file of e.target.files) {
@@ -1037,7 +1038,13 @@ async function ownAuditHistory(unitId) {
 }
 
 /* ---------- applications to view the Society's accounts (3.18) ---------- */
-const WHAT_TEXT = { accounts: 'The Society’s audited accounts, expenses with their vouchers, and documents', allDues: 'Maintenance amounts of all units' };
+const WHAT_TEXT = { accounts: 'The Society’s audited accounts, and expenses with their vouchers', allDues: 'Maintenance amounts of all units',
+  records: 'Copies of the Society’s records (Section 32(2) of the MCS Act, 1960)' };
+// 4.2.0: requests for copies of records go through the fee before the copies are given
+const OPEN = ['pending', 'feeAsked', 'feePaid'];
+const isRecords = (r) => (r.what || []).includes('records');
+const inr0 = (n) => `₹ ${Number(n || 0).toLocaleString('en-IN')}`;
+const ddmm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 let myRequests = [];
 /** 3.42: what the committee shows on member pages (public/site.show; hidden until ticked in Accounts → Website). */
 let siteShow = {};
@@ -1053,41 +1060,65 @@ async function loadAccessRequests() {
   $('#sa-intro-alldues').hidden = !optAll;
   const snap = await F.getDocs(F.query(F.collection(db, 'accessRequests'), F.where('uid', '==', fb.auth.currentUser.uid))).catch(() => ({ docs: [] }));
   myRequests = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => b.id.localeCompare(a.id));
-  const waiting = myRequests.find((r) => r.status === 'pending');
-  box.hidden = hasAll && hasAcc && !myRequests.length;
+  const waiting = myRequests.find((r) => r.status === 'pending' && !isRecords(r));
+  const recOpen = myRequests.find((r) => isRecords(r) && OPEN.includes(r.status));
+  box.hidden = false;
   $('#sa-request-intro').hidden = hasAcc;
   $('#sa-request-title').textContent = hasAcc ? 'Applications for more access' : 'Society accounts';
   const when = (t) => (t?.toDate ? t.toDate().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'just now');
   $('#sa-req-list-wrap').hidden = !myRequests.length;
   $('#sa-req-list').innerHTML = myRequests.map((r) => {
-    const st = r.status === 'approved' ? `<span class="sa-status ok">Approved</span> by ${esc(r.decidedByName || '')}${r.decidedRole ? `, ${esc(r.decidedRole)}` : ''}, ${when(r.decidedAt)}${r.until ? `<br><small class="muted">Until ${when(r.until)}</small>` : ''}${r.granted && r.granted.length < r.what.length ? `<br><small class="muted">Given: ${esc(r.granted.map((w) => WHAT_TEXT[w]).join('; '))}</small>` : ''}`
+    const st = isRecords(r) ? recordsStatus(r, when) : r.status === 'approved' ? `<span class="sa-status ok">Approved</span> by ${esc(r.decidedByName || '')}${r.decidedRole ? `, ${esc(r.decidedRole)}` : ''}, ${when(r.decidedAt)}${r.until ? `<br><small class="muted">Until ${when(r.until)}</small>` : ''}${r.granted && r.granted.length < r.what.length ? `<br><small class="muted">Given: ${esc(r.granted.map((w) => WHAT_TEXT[w]).join('; '))}</small>` : ''}`
       : r.status === 'rejected' ? `<span class="sa-status no">Not approved</span> by ${esc(r.decidedByName || '')}${r.decidedRole ? `, ${esc(r.decidedRole)}` : ''}, ${when(r.decidedAt)}${r.reason ? `<br><small>${esc(r.reason)}</small>` : ''}`
       : r.status === 'withdrawn' ? '<span class="sa-status wait">Withdrawn</span>'
       : '<span class="sa-status wait">Waiting for the decision</span>';
-    return `<tr><td>${when(r.at)}</td><td>${esc(r.what.map((w) => WHAT_TEXT[w]).join('; '))}<br><small class="muted">${esc(r.purpose)}</small></td><td>${st}</td>
-      <td>${r.status === 'pending' ? `<button class="btn btn-small" type="button" data-sa-withdraw="${esc(r.id)}">Withdraw</button>` : ''}</td></tr>`;
+    return `<tr><td>${when(r.at)}</td><td>${esc(r.what.map((w) => WHAT_TEXT[w]).join('; '))}${r.records ? `<br><small>${esc(r.records)}</small>` : ''}<br><small class="muted">${esc(r.purpose)}</small></td><td>${st}</td>
+      <td>${r.status === 'pending' || (isRecords(r) && r.status === 'feeAsked') ? `<button class="btn btn-small" type="button" data-sa-withdraw="${esc(r.id)}">Withdraw</button>` : ''}</td></tr>`;
   }).join('');
-  // Only what isn't given yet can be asked for, and one application at a time.
-  form.hidden = Boolean(waiting) || (hasAll && hasAcc);
-  $('[name=what][value=accounts]', form).closest('label').hidden = hasAcc;
-  $('[name=what][value=allDues]', form).closest('label').hidden = hasAll;
-  $('[name=what][value=accounts]', form).checked = !hasAcc;
+  // Only what isn't given yet can be asked for, one application of each kind at a time; copies of records may be
+  // asked for again once the last request is finished.
+  const accOff = hasAcc || Boolean(waiting), allOff = hasAll || Boolean(waiting), recOff = Boolean(recOpen);
+  form.hidden = accOff && allOff && recOff;
+  $('[name=what][value=accounts]', form).closest('label').hidden = accOff;
+  $('[name=what][value=allDues]', form).closest('label').hidden = allOff;
+  $('[name=what][value=records]', form).closest('label').hidden = recOff;
+  $('[name=what][value=accounts]', form).checked = !accOff;
   $('[name=what][value=allDues]', form).checked = false;
+  $('[name=what][value=records]', form).checked = false;
+  $('#sa-records-wrap').hidden = true;
+}
+/** 4.2.0: where a request for copies of records stands, for the member. */
+function recordsStatus(r, when) {
+  const by = r.stepByName || r.decidedByName ? ` by ${esc(r.stepByName || r.decidedByName)}${r.stepRole || r.decidedRole ? `, ${esc(r.stepRole || r.decidedRole)}` : ''}` : '';
+  if (r.status === 'pending') return '<span class="sa-status wait">Waiting for the committee to tell the fee</span>';
+  if (r.status === 'feeAsked') return `<span class="sa-status wait">Fee to pay: ${inr0(r.feeAmount)}</span>${r.feeNote ? `<br><small>${esc(r.feeNote)}</small>` : ''}<br><small class="muted">Copies are given within one month of paying the fee${by ? `; asked${by}` : ''}.</small>`;
+  if (r.status === 'feePaid') return `<span class="sa-status wait">Fee paid on ${ddmm(r.feePaidOn)}${r.feeReceipt ? ` (receipt ${esc(r.feeReceipt)})` : ''}</span><br><small>Copies due by ${ddmm(r.furnishBy)}</small>`;
+  if (r.status === 'approved') {
+    const n = (r.grantedDocs || []).length;
+    return `<span class="sa-status ok">Copies given</span>${by}, ${when(r.decidedAt)}${n ? `<br><small>${n} document${n === 1 ? '' : 's'} on this page${r.until ? `, until ${when(r.until)}` : ''}</small>` : ''}${r.paperNote ? `<br><small>${esc(r.paperNote)}</small>` : ''}`;
+  }
+  if (r.status === 'rejected') return `<span class="sa-status no">Not approved</span>${by}, ${when(r.decidedAt)}${r.reason ? `<br><small>${esc(r.reason)}</small>` : ''}`;
+  return '<span class="sa-status wait">Withdrawn</span>';
 }
 async function sendAccessRequest(e) {
   e.preventDefault();
   const form = e.currentTarget, { F, db } = fb, user = fb.auth.currentUser;
   const what = $$('[name=what]:checked', form).filter((c) => !c.closest('label').hidden).map((c) => c.value);
-  const purpose = form.purpose.value.trim();
+  const purpose = form.purpose.value.trim(), records = form.records.value.trim();
   if (!what.length) return setMsg(form, 'Tick what you would like to see.');
+  if (what.includes('records') && records.length < 5) return setMsg(form, 'Write which records you need copies of.');
   if (purpose.length < 10) return setMsg(form, 'Write the purpose in a few words (at least 10 letters).');
   if (!form.declare.checked) return setMsg(form, 'Please tick the confidentiality line.');
-  const id = `${user.uid}_${Date.now()}`;
   const btn = $('button[type=submit]', form);
   btn.disabled = true;
+  // copies of records are a request of their own (it goes through the fee); the rest one application
+  const groups = [what.filter((w) => w !== 'records'), what.filter((w) => w === 'records')].filter((g) => g.length);
+  const ids = groups.map((g, i) => `${user.uid}_${Date.now() + i}`);
   try {
-    await F.setDoc(F.doc(db, 'accessRequests', id), { uid: user.uid, unit: profile.unit, name: profile.name, email: profile.email, mobile: profile.mobile,
-      relation: profile.relation || '', what, purpose, status: 'pending', at: F.serverTimestamp() });
+    for (let i = 0; i < groups.length; i++) {
+      await F.setDoc(F.doc(db, 'accessRequests', ids[i]), { uid: user.uid, unit: profile.unit, name: profile.name, email: profile.email, mobile: profile.mobile,
+        relation: profile.relation || '', what: groups[i], purpose, ...(groups[i][0] === 'records' ? { records } : {}), status: 'pending', at: F.serverTimestamp() });
+    }
     form.reset();
     setMsg(form, '');
     await loadAccessRequests();
@@ -1098,12 +1129,14 @@ async function sendAccessRequest(e) {
     try {
       await loadDriveCfg(fb);
       if (driveReady()) {
-        const r = await driveCall(fb, 'accessRequest', { requestId: id });
-        await F.updateDoc(F.doc(db, 'accessRequests', id), { mailed: Boolean(r.emailed), mailNote: '' });
+        for (const id of ids) {
+          const r = await driveCall(fb, 'accessRequest', { requestId: id });
+          await F.updateDoc(F.doc(db, 'accessRequests', id), { mailed: Boolean(r.emailed), mailNote: '' });
+        }
       }
     } catch (err) {
       console.warn('access request email', err);
-      F.updateDoc(F.doc(db, 'accessRequests', id), { mailed: false, mailNote: String(errorText(err)).slice(0, 300) }).catch(() => {});
+      ids.forEach((id) => F.updateDoc(F.doc(db, 'accessRequests', id), { mailed: false, mailNote: String(errorText(err)).slice(0, 300) }).catch(() => {}));
     }
   } catch (err) { setMsg(form, errorText(err)); }
   finally { btn.disabled = false; }
@@ -1112,7 +1145,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-sa-withdraw]');
   if (!b || !confirm('Withdraw this application?')) return;
   const { F, db } = fb;
-  try { await F.updateDoc(F.doc(db, 'accessRequests', b.dataset.saWithdraw), { status: 'withdrawn', decidedAt: F.serverTimestamp() }); await loadAccessRequests(); }
+  try { await F.updateDoc(F.doc(db, 'accessRequests', b.dataset.saWithdraw), { status: 'withdrawn', decidedAt: F.serverTimestamp() }); await loadAccessRequests(); await loadMyRecords(); }
   catch (err) { alert(errorText(err)); }
 });
 
@@ -1154,13 +1187,28 @@ function wireMemberExpenses() {
   });
 }
 
+/* ---------- 4.2.0: copies of the Society's records given to the member (Section 32(2)) ---------- */
+function grantedDocIds() {
+  const g = profile?.docGrants || {}, now = new Date();
+  return Object.keys(g).filter((id) => g[id] === true || (g[id]?.toDate && g[id].toDate() > now));
+}
+async function loadMyRecords() {
+  const { F, db } = fb, ids = grantedDocIds(), g = profile?.docGrants || {};
+  const got = await Promise.all(ids.map((id) => F.getDoc(F.doc(db, 'archiveDocs', id)).then((s) => (s.exists() ? { id, ...s.data() } : null)).catch(() => null)));
+  docs = got.filter(Boolean);
+  $('#my-records').hidden = !docs.length;
+  const until = (id) => (g[id] === true ? 'No end date' : g[id]?.toDate ? g[id].toDate().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+  $('#my-records-rows').innerHTML = docs.map((d) => `<tr><td>${esc(d.title)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}</td><td>${esc(d.fy || '')}</td><td class="num">${d.pages || ''}</td>
+    <td>${esc(until(d.id))}</td><td><button class="btn btn-small" type="button" data-sa-doc="${esc(d.id)}">Open</button></td></tr>`).join('');
+}
+
 async function loadSocietyAccounts() {
   await loadSiteShow();
   loadAccessRequests().catch((err) => console.warn('access requests', err));
+  await loadMyRecords().catch((err) => console.warn('records', err));
   if (!seesAccounts()) { $('#society-accounts').hidden = true; return; }
-  docs = await listArchive(fb).catch(() => []);
   await loadMemberExpenses().catch((err) => console.warn('expenses', err));
-  if (!audits.length && !docs.length && !mxRows.length) return;
+  if (!audits.length && !mxRows.length) return;
   $('#society-accounts').hidden = false;
   if (audits.length) {
     const sel = $('#sa-year');
@@ -1172,9 +1220,6 @@ async function loadSocietyAccounts() {
   } else {
     $('#sa-year').closest('label').hidden = true;
   }
-  $('#sa-docs').innerHTML = docs.map((d) => `<tr><td>${esc(d.title)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}</td><td>${esc(d.fy || '')}</td><td class="num">${d.pages || ''}</td>
-    <td><button class="btn btn-small" type="button" data-sa-doc="${esc(d.id)}">Open</button></td></tr>`).join('')
-    || '<tr><td colspan="4" class="empty">No documents yet.</td></tr>';
 }
 
 document.addEventListener('click', async (e) => {
@@ -1182,7 +1227,7 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   const d = docs.find((x) => x.id === b.dataset.saDoc);
   if (!d) return;
-  const msg = $('#sa-msg');
+  const msg = $('#my-records-msg');
   if (inApp) {
     try { await saveBlob(await archiveBlob(fb, d), `${d.title}.pdf`); msg.textContent = ''; }
     catch (err) { msg.className = 'form-msg'; msg.textContent = errorText(err); }

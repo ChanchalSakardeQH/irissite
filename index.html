@@ -456,7 +456,7 @@
 
         <section class="sa-request" id="sa-request" aria-labelledby="sa-request-title" hidden>
           <h2 class="mt-sm" id="sa-request-title">Society accounts</h2>
-          <p id="sa-request-intro">The Society’s audited accounts, balance sheets and documents<span id="sa-intro-alldues" hidden>, and the maintenance amounts of other units,</span> are shown on the portal to members the committee allows. As a member you have the right to inspect the Society’s books and records and to get copies of them (Section 32 of the Maharashtra Co-operative Societies Act 1960 and the Society’s bye-laws). Apply here: the Chairman, Secretary, Treasurer or Accountant decides your application, and you receive an email when it is sent and when it is decided.</p>
+          <p id="sa-request-intro">The Society’s audited accounts, balance sheets and expenses<span id="sa-intro-alldues" hidden>, and the maintenance amounts of other units,</span> are shown on the portal to members the committee allows. Copies of the Society’s records (minutes, reports, registers and other documents) are given on a written request and payment of the prescribed fee, within one month of the fee being paid (Section 32(2) of the Maharashtra Co-operative Societies Act, 1960). Apply here: the Chairman, Secretary, Treasurer or Accountant decides your application, and you receive an email at each step.</p>
           <div class="table-scroll" id="sa-req-list-wrap" hidden>
             <table>
               <thead><tr><th scope="col">Applied on</th><th scope="col">Asked to see</th><th scope="col">Decision</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
@@ -466,9 +466,16 @@
           <form class="form" id="sa-req-form" novalidate>
             <fieldset class="checks">
               <legend>What would you like to see?</legend>
-              <label class="check"><input type="checkbox" name="what" value="accounts"> The Society’s audited accounts, expenses with their vouchers, and documents</label>
+              <label class="check"><input type="checkbox" name="what" value="accounts"> The Society’s audited accounts, and expenses with their vouchers</label>
               <label class="check"><input type="checkbox" name="what" value="allDues"> Maintenance amounts of all units</label>
+              <label class="check"><input type="checkbox" name="what" value="records"> Copies of the Society’s records (Section 32(2) of the MCS Act, 1960)</label>
             </fieldset>
+            <div id="sa-records-wrap" hidden>
+              <p class="callout small-note">Under Section 32(2) of the Maharashtra Co-operative Societies Act, 1960, a member may have copies of the Society’s records on a written request and payment of the prescribed fee; the Society furnishes the copies within one month from the date the fee is paid. Send this request; the committee tells you the fee and how to pay it, and the copies are then given here (and on paper if you ask).</p>
+              <label>Which records?
+                <textarea name="records" rows="3" maxlength="1000" placeholder="For example: minutes of the annual general meeting 2024-25; audit report 2023-24 with the rectification report"></textarea>
+              </label>
+            </div>
             <label>Purpose
               <textarea name="purpose" rows="3" maxlength="1000" placeholder="For example: to study the accounts before the annual general meeting"></textarea>
             </label>
@@ -478,9 +485,21 @@
           </form>
         </section>
 
+        <section id="my-records" hidden aria-labelledby="my-records-title">
+          <h2 class="mt-sm" id="my-records-title">Copies of Society records given to you</h2>
+          <p class="muted">Given on your request under Section 32(2) of the MCS Act, 1960. Each can be opened until the date shown.</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Document</th><th scope="col">Year</th><th scope="col" class="num">Pages</th><th scope="col">Open until</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+              <tbody id="my-records-rows"></tbody>
+            </table>
+          </div>
+          <p class="form-msg" id="my-records-msg" role="alert"></p>
+        </section>
+
         <div id="society-accounts" hidden>
           <h2 class="mt-sm">Society accounts</h2>
-          <p class="muted">The Society’s audited accounts, year by year. Figures are as printed in each year’s audit report; the full report can be opened below.</p>
+          <p class="muted">The Society’s audited accounts, year by year. Figures are as printed in each year’s audit report. For a copy of the full report, request it as a copy of the Society’s records.</p>
           <label class="inline-label">Financial year<select id="sa-year"></select></label>
           <div id="sa-body"></div>
           <h3 class="mt-sm">How the Society has done over the years</h3>
@@ -488,13 +507,6 @@
             <table>
               <thead><tr><th scope="col">Year</th><th scope="col">Audit class</th><th scope="col" class="num">Income (₹)</th><th scope="col" class="num">Expenditure (₹)</th><th scope="col" class="num">Surplus (₹)</th><th scope="col" class="num">Members’ dues at year end (₹)</th></tr></thead>
               <tbody id="sa-trend"></tbody>
-            </table>
-          </div>
-          <h3 class="mt-sm">Society documents</h3>
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th scope="col">Document</th><th scope="col">Year</th><th scope="col" class="num">Pages</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
-              <tbody id="sa-docs"></tbody>
             </table>
           </div>
           <p class="form-msg" id="sa-msg" role="alert"></p>

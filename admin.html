@@ -31,6 +31,7 @@
         <a href="#units" data-need="view">Units</a>
         <a href="#lift" data-need="view">Lift</a>
         <a href="#reports" data-need="view">Reports</a>
+        <a href="#defaulters" data-need="view">Defaulters</a>
         <a href="#documents" data-need="view">Documents</a>
         <a href="#letters" data-need="letters">Correspondence</a>
         <a href="#library" data-need="library">Library</a>
@@ -469,6 +470,72 @@
     </section>
 
     <!-- DOCUMENTS (archive) -->
+    <!-- 4.5.0: defaulters under Section 154B-1(11) and committee eligibility under Section 154B-23 of the MCS Act -->
+    <section class="tab" data-tab="defaulters" hidden>
+      <div class="account-head">
+        <div><h1>Defaulters</h1><p class="muted">Under the Maharashtra Co-operative Societies Act, 1960, Chapter XIII-B.</p></div>
+        <div class="form-actions">
+          <label class="inline-label">As on<input type="date" id="df-date"></label>
+          <button class="btn" type="button" id="df-print">Print / save PDF</button>
+          <button class="btn" type="button" id="df-csv">Download CSV</button>
+        </div>
+      </div>
+      <p class="print-only" id="df-print-head"></p>
+      <details class="callout df-law"><summary>What makes a defaulter, and what it means for the committee (with references)</summary>
+        <ul class="small-note">
+          <li><strong>Section 154B-1(11):</strong> “<em>defaulter</em>” means a Member or flat owner or occupier who fails to pay the dues of the society within three months from the date of service of bill or notice or due date of payment, whichever is later.</li>
+          <li><strong>Section 154B-1(12):</strong> “<em>dues</em>” means the amount payable by a Member or flat owner to the society and demanded by the society by issuing bill or notice in writing and such demand is based on the provisions of this Act, rules and bye-laws of the society.</li>
+          <li><strong>Section 154B-23(1)(i):</strong> no person shall be eligible to be appointed, nominated, elected, co-opted for being a Member of Committee “if he is a defaulter of any society”. <strong>154B-23(2):</strong> a Member who has incurred any disqualification under sub-section (1) shall cease to be a Member of Committee and his seat shall thereupon be deemed to be vacant. <strong>154B-23(4):</strong> for this disqualification, he is eligible to be re-elected, re-co-opted or re-nominated as soon as the disqualification ceases to exist (the five-year bar of 154B-23(3) applies only to clauses (ii) to (v)).</li>
+          <li><strong>Bombay High Court:</strong> the default happens by itself once dues demanded in writing stay unpaid for three months; disputing the dues or pending recovery proceedings under Section 154B-29 do not avoid it; eligibility is judged on the date that matters (there, the last date for filing nominations), and paying afterwards does not cure it.</li>
+          <li><strong>Counted here:</strong> the bills made on this website (from the bill date, or the due date when later), the demand notices prepared here and marked as sent (registered post or outward number), and the written demands served before this website, recorded below. Money received pays the oldest dues first. This page can only show defaults towards this Society, not towards any other society.</li>
+        </ul>
+        <p class="small-note"><strong>References</strong></p>
+        <ol class="small-note df-refs">
+          <li>The Maharashtra Co-operative Societies Act, 1960 (Mah. XXIV of 1961), <strong>Chapter XIII-B, Co-operative Housing Societies</strong> (sections 154B and 154B-1 to 154B-31), inserted by the <strong>Maharashtra Co-operative Societies (Amendment) Act, 2019 (Mah. Act No. XXIII of 2019)</strong>, first published in the Maharashtra Government Gazette on 23 July 2019 and deemed in force from 9 March 2019 (it replaced Mah. Ordinance No. IX of 2019). Section 154B-1(11), (12): page 4; Section 154B-23: pages 11–12 of the Gazette English translation.</li>
+          <li>Before Chapter XIII-B: Section 73-FF(1)(i), Explanation (e) (housing societies: a member who defaults the payment of dues within three months from the date of service of a written notice served by post under certificate of posting demanding the dues). In the Society’s copy of the Bare Act (as amended up to Mah. Ord. 12 of 2001), page 42; that copy does not yet contain Chapter XIII-B.</li>
+          <li><strong>Sameer Lalit Kanodia v. State of Maharashtra &amp; Ors.</strong>, Writ Petition No. 15657 of 2026 with Writ Petition No. 15658 of 2026, High Court of Judicature at Bombay, Civil Appellate Jurisdiction, Coram: Sandeep V. Marne, J., dated 25 November 2026, neutral citation <strong>2026:BHC-AS:46387</strong>. Section 154B-23 quoted at para 6, 154B-1(11) at para 7, 154B-1(12) at para 8; eligibility on the last date for nominations at para 16 (relying on Bharat H. Mehta v. Secretary, Jai Hind CHSL, 2000 SCC OnLine Bom 250); order at paras 18–19 (the Deputy Registrar’s orders of 19 November 2026 set aside; the Election Officer’s rejection of the nominations on 9 November 2026 upheld).</li>
+          <li>Courtesy: report by Muhib Makhdoomi, <em>Verdictum</em>, 30 November 2026, “Three-Month Default On Society Dues Triggers Election Disqualification Under MCS Act: Bombay High Court”; copy of the judgment as published by <em>LiveLaw</em>.</li>
+        </ol>
+      </details>
+      <p id="df-sum" class="df-sum"></p>
+
+      <h2>Eligibility for the committee (Section 154B-23)</h2>
+      <p class="muted small-note">The present committee members, and anyone proposed to be appointed, nominated, elected or co-opted. Choose the date that matters above (e.g. the meeting date or the last date for nominations).</p>
+      <div id="df-elig"></div>
+      <div class="filter-row" id="df-add-row">
+        <label>Unit<input type="text" name="unit" list="df-units" placeholder="e.g. B 15" autocomplete="off"></label>
+        <label>Name<input type="text" name="name" maxlength="80" placeholder="As proposed"></label>
+        <button class="btn btn-small" type="button" id="df-add">Check this person</button>
+        <datalist id="df-units"></datalist>
+      </div>
+
+      <h2 class="mt">Defaulters</h2>
+      <div id="df-list"></div>
+      <h3 class="mt">Will become defaulters unless they pay in time</h3>
+      <div id="df-soon"></div>
+      <h3 class="mt">Dues, but no written demand recorded yet</h3>
+      <div id="df-nodemand"></div>
+
+      <details class="callout mt df-served"><summary>Written demands served before this website (notices, old bills)</summary>
+        <p class="muted small-note">Record each demand the Society served in writing before its bills and notices were made here: the date, what it was, and the amount demanded from each unit. Only record what was actually served; keep the copies and postal receipts.</p>
+        <div id="ds-list"></div>
+        <form id="ds-form" class="form wide-form" novalidate>
+          <div class="form-grid">
+            <label>Served on<input type="date" name="date" required></label>
+            <label>What was served<input type="text" name="label" maxlength="80" placeholder="e.g. 1st Demand Notice" required></label>
+            <label>To pay by <span class="muted">(if it says)</span><input type="date" name="payBy"></label>
+            <label>How<select name="mode"><option>Registered post</option><option>Speed post</option><option>Hand delivery (acknowledged)</option><option>Email</option><option>Bill</option></select></label>
+          </div>
+          <div class="form-actions"><button class="btn" type="button" id="ds-list-units">List the units</button></div>
+          <div id="ds-pick" hidden>
+            <div id="ds-units"></div>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions"><button class="btn btn-primary" type="submit" id="ds-save">Record the demand</button></div>
+          </div>
+        </form>
+      </details>
+    </section>
+
     <section class="tab" data-tab="documents" hidden>
       <h1>Documents</h1>
       <p class="muted">The Society’s records: audited accounts, AGM minutes, notices. Approved members can open these from <em>My account</em> on the website; nobody else can. Deleting one asks why and keeps a copy (with the PDF) in the Recycle Bin of the Society’s Google Drive first.</p>
@@ -2069,7 +2136,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.4.1</p>
+    <p class="muted mt" id="version-note">Software version 4.5.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

@@ -49,6 +49,7 @@ export const ACTIONS = {
   'expense.cashbook': ['Cash book page recorded', 'settings'],
   'settings.costGroups': ['Costs compared with maintenance changed', 'settings'],
   'selfCheque.tag': ['Self cheque tagged', 'settings'],
+  'demand.served': ['Earlier written demand recorded', 'settings'],
   'selfCheque.note': ['Self cheque detail added', 'settings'],
   'expense.cashbookEdit': ['Cash book entry corrected', 'settings'],
   'expense.cashbookDelete': ['Cash book entry deleted', 'settings'],

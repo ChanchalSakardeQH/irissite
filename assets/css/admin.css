@@ -584,3 +584,18 @@ body.admin .site-nav .who[hidden] { display: none; }
 .sc-notes { list-style: none; padding: 0; margin: .25rem 0 .75rem; max-height: 14rem; overflow: auto; }
 .sc-notes li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
 #sc-dialog { max-width: min(52rem, 96vw); }
+
+/* 4.5.0: defaulters */
+.df-bad { color: var(--danger, #a52a2a); font-weight: 700; }
+.df-ok { color: var(--ok, #1f7a3a); font-weight: 600; }
+.df-warn { color: var(--warn, #9a6a00); }
+.df-sum { font-size: 1.05rem; }
+.df-law ul, .df-law .df-refs { margin: .5rem 0 0 1rem; }
+.df-refs li { margin-bottom: .35rem; }
+.df-table td .sub { display: block; }
+.ds-list { margin: .25rem 0 .75rem 1rem; }
+@media print {
+  body.printing-df .tab:not([data-tab=defaulters]), body.printing-df .df-served, body.printing-df #df-add-row, body.printing-df .account-head .form-actions,
+  body.printing-df [data-df-del] { display: none !important; }
+  body.printing-df .df-law { display: block; } body.printing-df .df-law[open] summary { display: none; }
+}

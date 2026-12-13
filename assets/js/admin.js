@@ -5,6 +5,7 @@ import { enableTableSort } from './tablesort.js';
 import { loadMyAgreements, loadArchive, buildArchive, accountState, istText as agIst, titleOf as agTitle, unitOf as agUnit, roleOf as agRole, KINDS as AG_KINDS } from './agreementsarchive.js';
 import { setAuditActor, auditIn, auditNow, diffFields, ACTIONS, GROUPS, actionLabel, actionGroup, loadAudit, loadUnitAudit, undoneMap, fixFor, balanceMismatches, auditCsv as trailCsv, ms as auMs } from './audit.js';
 import { initExpenses, loadExpenses, openExpenseById, prefillExpense } from './expenses.js';
+import { initDefaulters, loadDefaulters, unitStatusNow } from './defaulters.js';
 import { initBankBook, loadBankBook, linkReceipt } from './bankbook.js';
 import { guardedDelete, keepCopy, askReason } from './recycle.js';
 import { autoMonths } from './monthpick.js';
@@ -57,8 +58,8 @@ import { initHelp, askApproval } from './help.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const TABS = ['dashboard', 'bills', 'payments', 'units', 'unitfile', 'lift', 'reports', 'documents', 'letters', 'library', 'transfers', 'members', 'expenses', 'directory', 'activity', 'website', 'staff', 'settings', 'profile'];
-const TAB_NEED = { letters: 'letters', library: 'library', transfers: 'view', documents: 'view', reports: 'view', unitfile: 'view', dashboard: 'view', bills: 'view', payments: 'view', units: 'view', lift: 'view', members: 'membersTab', expenses: 'expenses', directory: 'directory', activity: 'webAdmin', website: 'website', staff: 'committee', settings: 'committee', profile: null };
+const TABS = ['dashboard', 'bills', 'payments', 'units', 'unitfile', 'lift', 'reports', 'defaulters', 'documents', 'letters', 'library', 'transfers', 'members', 'expenses', 'directory', 'activity', 'website', 'staff', 'settings', 'profile'];
+const TAB_NEED = { defaulters: 'view', letters: 'letters', library: 'library', transfers: 'view', documents: 'view', reports: 'view', unitfile: 'view', dashboard: 'view', bills: 'view', payments: 'view', units: 'view', lift: 'view', members: 'membersTab', expenses: 'expenses', directory: 'directory', activity: 'webAdmin', website: 'website', staff: 'committee', settings: 'committee', profile: null };
 
 let me = null;          // this person's admins record (committee or staff)
 let agreement = null;   // current staff agreement
@@ -346,7 +347,7 @@ function route() {
   $('#nav-here').textContent = id === 'unitfile' ? '· Unit file' : `· ${$(`#admin-nav a[href="#${id}"]`)?.textContent || ''}`;
   $('#no-units').hidden = units.length > 0 || ['settings', 'staff', 'profile', 'members', 'website', 'directory', 'expenses', 'library'].includes(id) || !canDo('view');
   if (id === 'settings' && !units.length) setTimeout(() => $('#import-box').scrollIntoView({ behavior: 'smooth' }), 50);
-  const load = { dashboard: loadDashboard, bills: loadBills, payments: loadPayments, units: renderUnits, unitfile: loadUnitFile, reports: loadReports, documents: loadDocuments, letters: loadCorrespondence, library: loadLibraryAdmin, transfers: loadTransfers, lift: loadLift, members: loadMembers, expenses: loadExpenses, directory: loadDirectory, activity: loadActivity, website: loadWebsite, settings: loadSettings, staff: loadStaff, profile: loadProfile }[id];
+  const load = { defaulters: loadDefaulters, dashboard: loadDashboard, bills: loadBills, payments: loadPayments, units: renderUnits, unitfile: loadUnitFile, reports: loadReports, documents: loadDocuments, letters: loadCorrespondence, library: loadLibraryAdmin, transfers: loadTransfers, lift: loadLift, members: loadMembers, expenses: loadExpenses, directory: loadDirectory, activity: loadActivity, website: loadWebsite, settings: loadSettings, staff: loadStaff, profile: loadProfile }[id];
   load().catch((err) => { console.error(err); alert(errorText(err)); });
 }
 
@@ -381,6 +382,7 @@ function wireOnce() {
   initExpenses({ fb, uid: () => uid, me: () => me, canDo, busy, setMsg, saveBlob, errorText, units: () => units, lastBilled: () => lastBilled(),
     reloadBilling: async () => { billing = await loadBilling(fb); return lastBilled(); } });
   initCorrespondence({ fb, uid: () => uid, me: () => me, canDo, busy, setMsg, saveBlob, errorText, units: () => units });
+  initDefaulters({ fb, uid: () => uid, me: () => me, can: canDo, busy, setMsg, saveBlob, errorText, askApproval, units: () => units, committee: () => staffList });   // 4.5.0
   initBankBook({ fb, canDo, myName: () => me?.name || '', busy: (b, fn) => (b ? busy(b, fn) : fn()), errorText, saveBlob, openExpense: openExpenseById,
     recordReceiptFrom: receiptFromBank,
     addExpenseFrom: (e) => prefillExpense({ date: e.date, amount: e.amount, payee: e.party || '', payMode: e.mode === 'Cheque' ? 'cheque' : e.mode === 'UPI' ? 'upi' : 'bank',
@@ -3074,12 +3076,16 @@ async function renderCommittee() {
     const acc = x.undertakingVersion === undertaking.version ? `<span class="pill-ok">v${x.undertakingVersion} accepted</span><span class="sub">${esc(tsText(x.undertakingAt))}</span>`
       : `<span class="warn">${x.undertakingVersion ? `Accepted v${x.undertakingVersion}; v${undertaking.version} pending` : 'Not yet accepted'}</span>`;
     const copy = accepted.find((a) => a.id === x.undertakingId);
-    return `<tr><td><strong>${esc(x.name || x.email || x.uid)}</strong>${x.unitLabel ? ` <span class="muted">${esc(x.unitLabel)}</span>` : ''}<span class="sub">${esc(x.email || '')}</span></td>
+    return `<tr><td><strong>${esc(x.name || x.email || x.uid)}</strong>${x.unitLabel ? ` <span class="muted">${esc(x.unitLabel)}</span>` : ''}<span class="sub">${esc(x.email || '')}</span>${x.unit ? `<span class="sub" data-df-unit="${esc(x.unit)}"></span>` : ''}</td>
       <td>${esc(x.role || 'Committee member')}<span class="sub">${operates(x) ? 'Operates the accounts' : 'Sees everything, read-only'}</span></td>
       <td>${term(x)}</td><td>${acc}${copy?.pdf ? `<button class="btn btn-small" type="button" data-und-open="${esc(copy.id)}">Copy</button>` : ''}</td><td>${m20Cell(x)}</td>
       <td><div class="mc-actions">${canDo('committee') ? `<button class="btn btn-small" type="button" data-mc-edit="${esc(x.uid)}">Edit</button><button class="btn btn-small btn-primary" type="button" data-mc-m20="${esc(x.uid)}">M-20…</button>${remind(x)}` : ''}</div></td></tr>`;
   }).join('') || '<tr><td colspan="6" class="empty">No committee members yet.</td></tr>';
   $('#mc-past-count').textContent = past.length ? `(${past.length})` : '';
+  // 4.5.0: a committee member who is a defaulter ceases to be one (Section 154B-23(2) of the MCS Act)
+  if (canDo('view')) $$('#mc-rows [data-df-unit]').forEach((el) => unitStatusNow(fb, el.dataset.dfUnit).then((st) => {
+    el.innerHTML = st.defaulter ? `<span class="df-bad">Defaulter since ${dmy(st.since)} (₹${Math.round(st.worst.unpaid).toLocaleString('en-IN')} unpaid): not eligible, Section 154B-23</span>` : '';
+  }).catch(() => {}));
   $('#mc-past').innerHTML = past.map((x) => `<tr><td>${esc(x.name || x.email)}${x.unitLabel ? ` <span class="muted">${esc(x.unitLabel)}</span>` : ''}</td><td>${esc(x.role || '')}</td><td>${term(x)}</td><td>${m20Cell(x)}</td><td></td></tr>`).join('')
     || '<tr><td colspan="5" class="empty">None.</td></tr>';
   // Make a member a committee member: approved members who aren't on the committee or staff now.
@@ -3145,6 +3151,9 @@ function wireCommittee() {
     if (to && to <= from) return setMsg(f, 'The term must end after it starts.');
     const prior = staffList.find((x) => x.uid === u.id);
     if (prior && prior.kind === 'staff') return setMsg(f, `${esc(u.name)} has a staff login; remove it in the Staff list first.`);
+    // 4.5.0: Section 154B-23(1)(i) of the MCS Act: a defaulter cannot be appointed, nominated, elected or co-opted
+    const st = canDo('view') ? await unitStatusNow(fb, u.unit).catch(() => null) : null;
+    if (st?.defaulter) return setMsg(f, `${esc(u.name)} (${esc(memberUnitLabel(u.unit))}) is a defaulter since ${dmy(st.since)}: ₹${Math.round(st.worst.unpaid).toLocaleString('en-IN')} of ${esc(st.worst.label)} served on ${dmy(st.worst.date)} is unpaid after three months. Under Section 154B-23(1)(i) of the MCS Act a defaulter cannot be appointed, nominated, elected or co-opted to the committee. See Defaulters.`);
     const holder = holderOf(post, u.id);
     if (holder && !confirm(`${holder.name} is ${post} now. Make ${holder.name} a Committee member, and ${u.name} the ${post}?`)) return;
     await busy($('button[type=submit]', f), async () => {

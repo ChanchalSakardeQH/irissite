@@ -4,7 +4,7 @@
 // the Treasurer or the Website administrator; each is logged in its history and in the activity trail.
 import { esc } from './data.js';
 import { auditNow } from './audit.js';
-import { MODES, VOUCHERS, voucherState, registerHTML, filterRows, registerCsv, vouchersHTML, fyOf, money, isContra, fyRange } from './expregister.js';
+import { MODES, VOUCHERS, voucherState, registerHTML, filterRows, registerCsv, vouchersHTML, checklistHTML, fyOf, money, isContra, fyRange } from './expregister.js';
 import { parseCsv, readXlsx, detectColumns, rowsToEntries } from './cashimport.js';
 import { fromTally, fromBank, notYetRecorded, byYear } from './prefill.js';
 import { loadTallyArchive } from './accounts.js';
@@ -104,11 +104,31 @@ export async function renderVouchers() {
   const sel = $('#vc-fy');
   if (sel.options.length !== years.length + 1) sel.innerHTML = `<option value="">All years</option>${years.map((y) => `<option value="${y}"${y === fy ? ' selected' : ''}>FY ${y}</option>`).join('')}`;
   const list = rows.filter((e) => !fy || fyOf(e.date) === fy);
-  box.innerHTML = vouchersHTML(list, $('#vc-state').value);
+  const st = $('#vc-state').value;
+  box.innerHTML = st === 'all' ? checklistHTML(rows, fy ? [fy] : years, { canCheck: ctx.can('committee') }) : vouchersHTML(list, st);
+  $('#vc-print-head').textContent = `${document.title.split('–')[1]?.trim() || ''} · ${$('#vc-state').selectedOptions[0].textContent}${fy ? `, FY ${fy}` : ', all years'} · printed ${new Date().toLocaleDateString('en-IN')}`;
+}
+/** 4.2.1: marks a voucher checked against the paper (or undoes it); who and when are kept. */
+async function toggleChecked(id, btn) {
+  const e = rows.find((x) => x.id === id);
+  if (!e) return;
+  const { F, db } = ctx.fb;
+  await ctx.busy(btn, async () => {
+    try {
+      const on = !e.voucherCheckedAt;
+      const patch = on ? { voucherCheckedBy: ctx.uid(), voucherCheckedByName: ctx.me()?.name || '', voucherCheckedAt: F.serverTimestamp() }
+        : { voucherCheckedBy: null, voucherCheckedByName: null, voucherCheckedAt: null };
+      await F.updateDoc(F.doc(db, 'expenses', id), patch);
+      Object.assign(e, on ? { voucherCheckedBy: ctx.uid(), voucherCheckedByName: ctx.me()?.name || '', voucherCheckedAt: new Date() } : { voucherCheckedBy: null, voucherCheckedByName: null, voucherCheckedAt: null });
+      renderVouchers();
+    } catch (err) { alert(ctx.errorText(err)); }
+  });
 }
 function wireVouchers() {
   ['#vc-state', '#vc-fy'].forEach((s) => $(s).addEventListener('change', renderVouchers));
   $('#vc-body').addEventListener('click', (ev) => {
+    const c = ev.target.closest('[data-vc-check]');
+    if (c) { toggleChecked(c.dataset.vcCheck, c); return; }
     const o = ev.target.closest('[data-reg-open]');
     if (o) ctx.openExpense(rows.find((e) => e.id === o.dataset.regOpen));
   });
@@ -116,7 +136,7 @@ function wireVouchers() {
   $('#vc-csv').addEventListener('click', async () => {
     await loadRegister();
     const fy = $('#vc-fy').value, st = $('#vc-state').value;
-    const list = rows.filter((e) => voucherState(e) === st && (!fy || fyOf(e.date) === fy));
+    const list = rows.filter((e) => (st === 'all' || voucherState(e) === st) && (!fy || fyOf(e.date) === fy));
     ctx.saveBlob(new Blob(['﻿' + registerCsv(list)], { type: 'text/csv' }), `vouchers-${st}-${fy || 'all-years'}.csv`).catch((err) => alert(ctx.errorText(err)));
   });
 }

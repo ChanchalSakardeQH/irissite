@@ -12,6 +12,7 @@
 import { fmt, esc } from './data.js';
 import { guardedDelete } from './recycle.js';
 import { auditNow } from './audit.js';
+import { askApproval } from './help.js';
 import { unitsServedBy, addLiftExpense } from './accounts.js';
 import { LIFT_KINDS, LIFT_GROUPS, LIFT_ALL, liftsOf, liftLabel } from './billing-core.js';
 import { MODES, VOUCHERS, voucherState } from './expregister.js';
@@ -602,7 +603,14 @@ function wireDialog() {
     if (reason.length < 3) return ctx.setMsg(form, 'Write why it is rejected (the person who added it sees this).');
     await decide(ev.currentTarget, 'rejected', reason);
   });
-  $('#exd-approve').addEventListener('click', (ev) => decide(ev.currentTarget, 'approved', ''));
+  // 4.2.1: approving asks for confirmation and the reason, kept with the expense and in its history
+  $('#exd-approve').addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget, e = open;
+    const reason = await askApproval({ title: `Approve this expense of ${money(e.amount)}?`, facts: [['Paid to', e.payee || ''], ['Head', e.category || ''], ['Date', ddmmyyyy(e.date)],
+      ['What for', e.description || ''], ['Submitted by', `${e.submittedByName || ''}${e.submittedByRole ? `, ${e.submittedByRole}` : ''}`]],
+      note: 'It gets a voucher number and counts in the Society’s accounts.' });
+    if (reason) decide(btn, 'approved', reason);
+  });
   $('#exd-approve-all').addEventListener('click', (ev) => approveSheet(ev.currentTarget));
   $('#exd-lift-go').addEventListener('click', (ev) => recoverLift(ev.currentTarget));
   ['change', 'input'].forEach((t) => $('#exd-lift').addEventListener(t, liftPreview));
@@ -648,7 +656,7 @@ async function decide(btn, status, reason) {
         }
         tx.update(F.doc(db, 'expenses', e.id), patch);
       });
-      await logStep(e.id, status, status === 'approved' ? `voucher ${voucherNo}` : reason);
+      await logStep(e.id, status, status === 'approved' ? `voucher ${voucherNo}${reason ? `; reason: ${reason}` : ''}` : reason);
       await loadList();
       // Move the bill files to the Approved / Rejected folder of the month (named with the voucher number).
       // A sheet shared by several lines moves when every line has the same decision.
@@ -664,7 +672,11 @@ async function decide(btn, status, reason) {
 async function approveSheet(btn) {
   const form = $('#exd-form'), e = open;
   const lines = list.filter((x) => x.groupId === e.groupId && x.status === 'submitted').sort((a, b) => a.date.localeCompare(b.date) || (a.groupLine || 0) - (b.groupLine || 0));
-  if (!lines.length || !confirm(`Approve ${lines.length} expenses (total ${money(lines.reduce((t, x) => t + x.amount, 0))}) from this sheet?`)) return;
+  if (!lines.length) return;
+  const reason = await askApproval({ title: `Approve ${lines.length} expenses from this sheet?`, facts: [['Total', money(lines.reduce((t, x) => t + x.amount, 0))],
+    ['Lines', lines.map((x) => `${x.payee || x.category} ${money(x.amount)}`).join('; ').slice(0, 400)], ['Submitted by', e.submittedByName || '']],
+    action: 'Approve all', note: 'Each gets a voucher number and counts in the Society’s accounts.' });
+  if (!reason) return;
   await ctx.busy(btn, async () => {
     try {
       const { F, db } = ctx.fb;
@@ -677,11 +689,11 @@ async function approveSheet(btn) {
         lines.forEach((x) => {
           const fy = x.fy || fyOf(x.date);
           given[x.id] = `EXP/${fy}/${String(next[fy]++).padStart(4, '0')}`;
-          tx.update(F.doc(db, 'expenses', x.id), { status: 'approved', reason: '', voucherNo: given[x.id], decidedBy: myUid(), decidedByName: myName(), decidedAt: F.serverTimestamp() });
+          tx.update(F.doc(db, 'expenses', x.id), { status: 'approved', reason, voucherNo: given[x.id], decidedBy: myUid(), decidedByName: myName(), decidedAt: F.serverTimestamp() });
         });
         fys.forEach((fy) => tx.set(F.doc(db, 'counters', `expenses-${fy}`), { next: next[fy] }));
       });
-      for (const x of lines) await logStep(x.id, 'approved', `voucher ${given[x.id]} (whole sheet approved together)`);
+      for (const x of lines) await logStep(x.id, 'approved', `voucher ${given[x.id]} (whole sheet approved together); reason: ${reason}`);
       await loadList();
       if (list.filter((x) => x.groupId === e.groupId).every((x) => x.status === 'approved') && e.files?.length) {
         await driveCall('move', { expenseId: e.id }).catch((err) => console.warn('Files not moved', err));

@@ -140,11 +140,53 @@ function entriesHTML(rows, opts) {
 
 /** The register as CSV rows (every entry of the rows given). */
 export function registerCsv(rows) {
-  const out = [['Date', 'Financial year', 'Voucher no.', 'Head', 'Paid to', 'What for', 'How paid', 'Cheque / reference', 'In lieu: person / unit', 'Amount', 'Voucher', 'Voucher with', 'Cash book', 'Source', 'Voucher files']];
+  const out = [['Date', 'Financial year', 'Voucher no.', 'Head', 'Paid to', 'What for', 'How paid', 'Cheque / reference', 'In lieu: person / unit', 'Amount', 'Voucher', 'Voucher with', 'Cash book', 'Source', 'Voucher files', 'Checked by', 'Checked on']];
   [...rows].sort((a, b) => a.date.localeCompare(b.date)).forEach((e) => out.push([e.date, fyOf(e.date), e.voucherNo || '', e.category || '', e.payee || '', e.description || '',
     MODES[e.payMode] || e.payMode || '', e.payRef || '', e.behalfName || e.adjustedUnit || '', e.amount, VOUCHERS[voucherState(e)], e.voucherWith || '', e.cashBookRef || '',
-    e.source === 'cashbook' ? 'Cash book' : 'Website', (e.files || []).length]));
+    e.source === 'cashbook' ? 'Cash book' : 'Website', (e.files || []).length, e.voucherCheckedByName || '', e.voucherCheckedAt ? tsDay(e.voucherCheckedAt) : '']));
   return out.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+}
+
+/* ---------- 4.2.1: every voucher, year by year, as a checklist ---------- */
+
+const tsDay = (v) => { const d = v?.toDate ? v.toDate() : v instanceof Date ? v : v ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; };
+function yearCounts(es) {
+  const c = { n: es.length, amount: 0, scanned: 0, physical: 0, missing: 0, none: 0, checked: 0 };
+  es.forEach((e) => { c.amount += isContra(e) ? 0 : Number(e.amount) || 0; c[voucherState(e)]++; if (e.voucherCheckedAt) c.checked++; });
+  return c;
+}
+/**
+ * Every approved expense's voucher, by financial year (oldest first), each line with a box ticked once checked against
+ * the paper. years: the financial years to show (every one from 2011-12, so a year with nothing recorded shows too).
+ * canCheck: buttons to mark checked. Totals per year: scanned, with the Society, missing, not needed, checked.
+ */
+export function checklistHTML(rows, years, { canCheck = false } = {}) {
+  const list = rows.filter((e) => e.status === 'approved');
+  const byFy = {};
+  list.forEach((e) => (byFy[fyOf(e.date)] ??= []).push(e));
+  const ordered = [...years].sort();
+  const all = yearCounts(list.filter((e) => ordered.includes(fyOf(e.date))));
+  const cell = (n, cls = '') => `<td class="num${cls}">${n || ''}</td>`;
+  const summary = ordered.length > 1 ? `<div class="table-scroll"><table class="reg-table"><thead><tr><th>Financial year</th><th class="num">Expenses</th><th class="num">Amount (₹)</th>
+    <th class="num">Scanned</th><th class="num">With the Society</th><th class="num">Missing</th><th class="num">Not needed</th><th class="num">Checked</th></tr></thead><tbody>
+    ${ordered.map((fy) => { const c = yearCounts(byFy[fy] || []); return `<tr><td><a href="#vc-fy-${fy}">FY ${fy}</a></td>${c.n ? `${cell(c.n)}<td class="num">${amt(c.amount)}</td>${cell(c.scanned)}${cell(c.physical)}${cell(c.missing, c.missing ? ' warn' : '')}${cell(c.none)}<td class="num">${c.checked} / ${c.n}</td>` : '<td colspan="7" class="muted">Nothing recorded yet</td>'}</tr>`; }).join('')}</tbody>
+    <tfoot><tr><th>Total</th>${cell(all.n)}<td class="num">${amt(all.amount)}</td>${cell(all.scanned)}${cell(all.physical)}${cell(all.missing)}${cell(all.none)}<td class="num">${all.checked} / ${all.n}</td></tr></tfoot></table></div>` : '';
+  const years$ = ordered.map((fy) => {
+    const es = (byFy[fy] || []).sort((a, b) => a.date.localeCompare(b.date) || String(a.voucherNo || '').localeCompare(String(b.voucherNo || ''), 'en', { numeric: true }));
+    const c = yearCounts(es);
+    const head = `<h3 id="vc-fy-${fy}">FY ${fy}${c.n ? `: ${c.n} voucher${c.n === 1 ? '' : 's'}, ${money(c.amount)}` : ''}</h3>`;
+    if (!es.length) return `<section class="vc-year">${head}<p class="muted">No expenses recorded for this year yet: type them in from the cash book, import them, or use <em>Prefill</em> on the Cash book tab.</p></section>`;
+    return `<section class="vc-year">${head}<p class="muted small-note">Scanned ${c.scanned} · with the Society ${c.physical} · missing ${c.missing} · not needed ${c.none} · checked ${c.checked} of ${c.n}</p>
+      <div class="table-scroll"><table class="reg-entries"><thead><tr><th class="vc-box" title="Checked against the paper">✓</th><th>Date</th><th>Voucher</th><th>Head</th><th>Paid to / what for</th><th class="num">Amount (₹)</th><th>Voucher</th><th>Checked</th><th></th></tr></thead><tbody>
+      ${es.map((e) => { const v = voucherState(e), ok = Boolean(e.voucherCheckedAt); return `<tr${isContra(e) ? ' class="reg-contra"' : ''}><td class="vc-box">${ok ? '☑' : '☐'}</td><td>${dd(e.date)}</td>
+        <td>${esc(e.voucherNo || '')}${e.source === 'cashbook' ? '<span class="sub">cash book</span>' : ''}</td><td>${esc(e.category || '')}</td>
+        <td>${esc(e.payee || '')}${e.description ? `<span class="sub">${esc(e.description)}</span>` : ''}</td><td class="num">${amt(e.amount)}</td>
+        <td><span class="reg-v reg-v-${v}">${esc(VOUCHERS[v])}</span>${v === 'missing' && e.voucherWith ? `<span class="sub">with ${esc(e.voucherWith)}</span>` : ''}</td>
+        <td>${ok ? `${esc(e.voucherCheckedByName || '')}<span class="sub">${tsDay(e.voucherCheckedAt)}</span>` : ''}</td>
+        <td><div class="row-actions">${canCheck ? `<button class="btn btn-small" type="button" data-vc-check="${esc(e.id)}">${ok ? 'Undo check' : 'Mark checked'}</button>` : ''}<button class="btn btn-small" type="button" data-reg-open="${esc(e.id)}">Open</button></div></td></tr>`; }).join('')}
+      </tbody></table></div></section>`;
+  }).join('');
+  return summary + years$;
 }
 
 /** Missing vouchers (or ones not scanned yet), grouped by who holds them. */

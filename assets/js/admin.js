@@ -53,6 +53,7 @@ import { MEMBER_DOC_KINDS, DOC_STATUS, detailLines } from './memberdocs.js';
 import { initCorrespondence, loadCorrespondence, lettersForUnit, statusText as letterStatus } from './correspondence.js';
 import { RECORD_FOLDER, TARIFFS, TAX_USES, commercialSigns, uploadUnitScans, backupUnitToDrive, compareWithBackup, restoreMissing } from './unitfiles.js';
 import { getDues, getNotices, fmt, esc, fmtDate, relationLabel, defaultAccess } from './data.js';
+import { initHelp, askApproval } from './help.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -255,6 +256,7 @@ async function startSession(user) {
   uid = user.uid;
   $('#gate').hidden = true;
   $('#admin-nav').hidden = false;
+  initHelp();   // 4.2.1: the “?” beside the buttons that change the accounts
   // 4.0.6: who is signed in, and as what (two Google accounts of one person are told apart by the email)
   $('#who-name').textContent = me.name || user.displayName || '';
   $('#who-role').textContent = roleLabel(me);
@@ -1415,13 +1417,18 @@ function wirePayClaimsAdmin() {
     const c = pclCur;
     if (!f.matched.checked) return setMsg(f, 'Tick that you have found it in the bank statement.');
     if (!f.date.value || !(Number(f.amount.value) > 0)) return setMsg(f, 'Give the date and the amount.');
+    askApproval({ title: `Accept ${c.unit}’s payment of ₹${fmt(Number(f.amount.value))} and make the receipt?`, facts: [['Date', dmy(f.date.value)], ['How paid', f.mode.value], ['Reference', f.reference.value.trim() || '—'],
+      ['Reported by', c.name || '']], action: 'Make the receipt', note: 'The unit’s balance goes down and the member is emailed.' }).then((why) => { if (why) verifyClaim(why); });
+  });
+  const verifyClaim = (why) => {
+    const c = pclCur;
     busy($('#pcl-verify'), async () => {
       try {
         const fresh = await F.getDoc(F.doc(db, 'paymentClaims', c.id));
         if (!['submitted', 'query'].includes(fresh.data()?.status)) throw new Error('This report was changed meanwhile; reload the page.');
         const r = await recordPayment(fb, { unitId: c.unitId, date: f.date.value, amount: Number(f.amount.value), mode: f.mode.value, reference: f.reference.value.trim(), bank: f.bank.value.trim(),
           billNo: f.billNo.value.trim(), note: f.note.value.trim(), claimId: c.id });
-        await F.updateDoc(F.doc(db, 'paymentClaims', c.id), { status: 'verified', paymentId: r.id, receiptNo: r.receiptNo, decisionNote: '', decidedBy: uid, decidedByName: me?.name || '', decidedRole: me?.role || '', decidedAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() });
+        await F.updateDoc(F.doc(db, 'paymentClaims', c.id), { status: 'verified', paymentId: r.id, receiptNo: r.receiptNo, decisionNote: why, decidedBy: uid, decidedByName: me?.name || '', decidedRole: me?.role || '', decidedAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() });
         let mailed = true;
         try { await loadDriveCfg(fb); await driveCall(fb, 'claimDecision', { claimId: c.id }); } catch (err) { mailed = false; console.warn('claim email', err); }
         $('#pcl-dialog').close();
@@ -1430,7 +1437,7 @@ function wirePayClaimsAdmin() {
         await listPayments($('#pay-month').value || monthOf(todayIST()));
       } catch (err) { setMsg(f, esc(errorText(err))); }
     });
-  });
+  };
 }
 
 async function listPayments(month) {
@@ -3383,9 +3390,13 @@ async function arRecordsStep(step, btn) {
     const ids = $$('[name=doc]:checked', f).map((c) => c.value), paper = f.paperNote.value.trim().slice(0, 300);
     if (!ids.length && !paper) return setMsg(f, 'Tick the documents to give, or note the copies given on paper.');
     if (a.status === 'feeAsked' && Number(a.feeAmount) > 0 && !confirm('The fee is not recorded as paid yet. Give the copies anyway?')) return;
+    const why = await askApproval({ title: `Give ${a.name} the copies?`, facts: [['Unit', memberUnitLabel(a.unit)], ['Records asked', a.records || ''],
+      ['Documents', ids.length ? $$('[name=doc]:checked', f).map((c) => c.closest('label').textContent.trim()).join('; ') : 'None on the page'], ['On paper', paper || '—'],
+      ['Fee', a.feePaidOn ? `₹ ${a.feeAmount} paid ${ddmmyy(a.feePaidOn)}` : `₹ ${a.feeAmount ?? 0} (not recorded as paid)`]], action: 'Give the copies', note: 'The member is emailed.' });
+    if (!why) return;
     const days = f.docsUntil.value;
     const until = days ? F.Timestamp.fromDate(new Date(`${isoIST(new Date(Date.now() + Number(days) * 864e5))}T23:59:59+05:30`)) : null;
-    patch = { status: 'approved', granted: ['records'], grantedDocs: ids, until, paperNote: paper, reason: '',
+    patch = { status: 'approved', granted: ['records'], grantedDocs: ids, until, paperNote: paper, reason: why,
       decidedBy: uid, decidedByName: me?.name || '', decidedRole: me?.role || '', decidedAt: F.serverTimestamp() };
     if (ids.length) {
       const u = await F.getDoc(F.doc(db, 'users', a.uid));
@@ -3426,11 +3437,18 @@ function untilFromForm(f) {
 async function decideAccessApp(approve, btn) {
   const f = $('#ar-form'), a = arCurrent, { F, db } = fb;
   if (!a) return;
-  const granted = $$('[name=grant]:checked', f).map((c) => c.value), reason = f.reason.value.trim();
+  const granted = $$('[name=grant]:checked', f).map((c) => c.value);
+  let reason = f.reason.value.trim();
   if (approve && !granted.length) return setMsg(f, 'Tick what to give, or press Not approve.');
   if (!approve && reason.length < 5) return setMsg(f, 'Write the reason; the member sees it.');
   const until = approve && granted.includes('accounts') ? untilFromForm(f) : null;
   if (until === undefined) return setMsg(f, 'Choose the date.');
+  if (approve) {
+    // 4.2.1: confirmation and the reason for approving, kept with the application
+    reason = await askApproval({ title: `Approve ${a.name}’s application?`, facts: [['Unit', memberUnitLabel(a.unit)], ['Gives', granted.map((g) => VIEW_WHAT[g]).join('; ')],
+      ['Until', until ? until.toDate().toLocaleDateString('en-IN') : 'No end date'], ['Purpose', a.purpose || '']], note: 'The member is emailed.' });
+    if (!reason) return;
+  }
   await busy(btn, async () => {
     try {
       const batch = F.writeBatch(db);
@@ -3673,9 +3691,15 @@ function wireMembers() {
       return resendAgreement(m.agreementId, btn, msg, async () => { const t = msg.textContent, c = msg.className; await loadMembers(); msg.textContent = t; msg.className = c; });
     }
     if (act === 'restore' && !confirm(`Move ${m.name}'s request back to Requests waiting?`)) return;
+    let approveWhy = '';
+    if (act === 'approve') {
+      approveWhy = await askApproval({ title: `Approve ${m.name} as a member of the portal?`, facts: [['Unit', memberUnitLabel(m.unit)], ['As', relationLabel(m.relation)],
+        ['Email', m.email || ''], ['Mobile', m.mobile ? `+91 ${m.mobile}` : '']], note: 'They can then sign in and see their unit’s account.' });
+      if (!approveWhy) return;
+    }
     await busy(btn, async () => {
       try {
-        if (act === 'approve') await decideMember(m, { status: 'approved', removed: false, access: m.access || defaultAccess(m.relation) }, 'approved');
+        if (act === 'approve') await decideMember(m, { status: 'approved', removed: false, access: m.access || defaultAccess(m.relation) }, 'approved', { reason: approveWhy });
         if (act === 'restore') await decideMember(m, { status: 'pending', removed: false }, 'restored');
         await loadMembers();
         const fresh = memberDocs.find((x) => x.id === m.id);
@@ -4632,12 +4656,15 @@ function wireStaff() {
           $('#staff-dialog').close();
         } else if (mode === 'approve') {
           if (!Object.values(perms).some(Boolean)) return setMsg(sf, 'Give at least one kind of access.');
+          const why = await askApproval({ title: `Give ${r.name} access as ${role}?`, facts: [['Email', r.email || ''], ['Organisation', r.org || ''],
+            ['Access', Object.entries(perms).filter(([, v]) => v).map(([k]) => k).join(', ')], ['Until', fd.get('validUntil') || 'Until removed']] });
+          if (!why) return;
           const batch = F.writeBatch(db);
           batch.set(F.doc(db, 'admins', r.uid), { kind: 'staff', role, perms, name: r.name, email: r.email, mobile: r.mobile || '', org: r.org || '',
             active: true, agreementRequired, validUntil, createdAt: F.serverTimestamp(), invitedBy: uid, fromRequest: true });
           batch.update(F.doc(db, 'staffRequests', r.uid), { status: 'approved', decidedAt: F.serverTimestamp(), decidedBy: uid, decidedByEmail: fb.auth.currentUser?.email || '' });
           batch.set(F.doc(F.collection(db, 'memberLog')), { uid: r.uid, action: 'approved', by: uid, byEmail: fb.auth.currentUser?.email || '', at: F.serverTimestamp(),
-            name: r.name, unit: '', reason: '', note: '', changes: `staff access as ${role}${validUntil ? ` until ${fd.get('validUntil')}` : ''}` });
+            name: r.name, unit: '', reason: why, note: '', changes: `staff access as ${role}${validUntil ? ` until ${fd.get('validUntil')}` : ''}` });
           await batch.commit();
           $('#staff-dialog').close();
           staffNotify({ ...r, role, until: validUntil ? dateShort(validUntil.toDate()) : '', agreement: agreementRequired }, 'approved');

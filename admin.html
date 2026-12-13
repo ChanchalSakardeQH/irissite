@@ -1612,9 +1612,10 @@
 
       <div class="exp-pane" data-pane="vouchers" hidden>
         <h2>Vouchers to collect</h2>
-        <p class="muted">Expenses whose voucher or paid receipt is not with the Society, grouped by who has them, to hand over as a list (for example to the previous managing committee). When one is received, open it, choose <em>Correct</em> and attach its scan.</p>
+        <p class="print-only" id="vc-print-head"></p>
+        <p class="muted">Every expense’s voucher, year by year from 2011-12 to today, as a checklist: whether it is scanned, with the Society, missing or not needed, and whether it has been checked against the paper. <em>Missing: to collect</em> groups the missing ones by who has them, to hand over as a list (for example to the previous managing committee). When one is received, open it, choose <em>Correct</em> and attach its scan.</p>
         <form class="filter-row" onsubmit="return false">
-          <label>Show<select id="vc-state"><option value="missing">Missing: to collect</option><option value="physical">With the Society, not scanned yet</option></select></label>
+          <label>Show<select id="vc-state"><option value="all">All vouchers, year by year (checklist)</option><option value="missing">Missing: to collect</option><option value="physical">With the Society, not scanned yet</option></select></label>
           <label>Financial year<select id="vc-fy"><option value="">All years</option></select></label>
           <button class="btn btn-small" type="button" id="vc-print">Print / save PDF</button>
           <button class="btn btn-small" type="button" id="vc-csv">Export CSV</button>
@@ -2026,7 +2027,20 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.2.0</p>
+    <p class="muted mt" id="version-note">Software version 4.2.1</p>
+    <!-- 4.2.1: confirmation and the reason, before any approval -->
+    <dialog id="apv-dialog" aria-labelledby="apv-title">
+      <form id="apv-form" class="form" method="dialog" novalidate>
+        <h2 id="apv-title">Approve?</h2>
+        <dl class="facts" id="apv-facts"></dl>
+        <p class="callout small-note" id="apv-note" hidden></p>
+        <label>Reason for approving <span class="muted">(kept with the record and in its history)</span>
+          <textarea name="reason" rows="3" maxlength="300" required placeholder="e.g. Bill checked against the work done and the quotation approved in the committee meeting of 05/12/2026"></textarea>
+        </label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit" id="apv-go">Approve</button><button class="btn" type="button" id="apv-cancel">Cancel</button></div>
+      </form>
+    </dialog>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

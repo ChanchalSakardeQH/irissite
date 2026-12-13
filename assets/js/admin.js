@@ -47,7 +47,7 @@ import { interestClauses, DEFAULT_PREVIOUS } from './notices.js';
 import { collectSettings, checkSettingsFile, compareSettings, restoreSettings, settingsFileName } from './settingsbackup.js';
 import { LIB_CATEGORIES, LIB_LANGS, LIB_TYPES, LIB_MAX_BYTES, pdfWords, wordList, saveIndex, setIndexPublic, loadIndex, forgetIndex, searchLibrary, fmtSize, extOf } from './library.js';
 import { POSTS, SINGLE_POSTS, M20_DAYS, DEFAULT_UNDERTAKING, m20Status, undertakingFor, addYears, addDays as cAddDays } from './committee.js';
-import { PREREG_MESSAGE, REMINDER_KINDS, REMINDER_SCRIPT_NEEDED, fillReminder, waNumber, tenDigits, validEmail, waLink, mailLink } from './reminders.js';
+import { PREREG_MESSAGE, REMINDER_KINDS, REMINDER_SCRIPT_NEEDED, fillReminder, waNumber, tenDigits, validEmail, waLink, mailLink, SIGN_OFF } from './reminders.js';
 import { DEFAULT_MEMBER_AGREEMENT, DEFAULT_TENANT_AGREEMENT, DUES_SECTION, CONVEYANCE_DEFAULTS, conveyanceSection, agreementHTML as memberAgreementHTML, sectionsToText, textToSections, requiredVersion, isTenant } from './memberagreement.js';
 import { MEMBER_DOC_KINDS, DOC_STATUS, detailLines } from './memberdocs.js';
 import { initCorrespondence, loadCorrespondence, lettersForUnit, statusText as letterStatus } from './correspondence.js';
@@ -2148,12 +2148,12 @@ const ACTION_TEXT = { approved: 'Approved', rejected: 'Rejected', removed: 'Acce
 const SITE_LINK = /^https?:$/.test(location.protocol) && !/androidplatform/.test(location.host) ? `${location.origin}/#member` : 'https://nyatiiris.com/#member';
 function notifyText(m, action) {
   const unit = memberUnitLabel(m.unit), first = (m.name || '').split(' ')[0] || 'Member';
-  const sign = `\n\nRegards,\n${/@/.test(me?.name || '') || !me?.name ? 'Managing Committee' : me.name}\nNyati IRIS Co-op. Housing Society Ltd.`;
+  const sign = `\n\n${SIGN_OFF}`;
   const why = m.reason ? `\nReason: ${m.reason}` : '';
   if (action === 'approved') {
     return { subject: `Nyati IRIS: your access for ${unit} is approved`,
       body: `Dear ${first},\n\nYour request for ${unit} on the Society website has been approved. Sign in at ${SITE_LINK} with ${m.email} to see ${
-        (m.access || defaultAccess(m.relation)) === 'full' ? 'your unit’s bills, receipts and balance, and' : ''} the Society’s notices. To see the Society’s audited accounts and documents, apply under “Society accounts” on the same page.${sign}` };
+        (m.access || defaultAccess(m.relation)) === 'full' ? 'your unit’s bills, receipts and balance, and' : ''} the Society’s notices.${site?.show?.applications === true ? ' To see the Society’s audited accounts, apply under “Society accounts” on the same page.' : ''}${sign}` };
   }
   if (action === 'removed') {
     return { subject: `Nyati IRIS: access for ${unit} removed`,
@@ -3067,7 +3067,7 @@ async function renderCommittee() {
     const parts = [];
     if (pendingUnd) parts.push(`please sign in to the Society accounts page (https://www.nyatiiris.com/admin.html) with ${email || 'your Gmail'} and accept the committee undertaking`);
     if (st.due) parts.push(`please sign the bond in Form M-20 on stamp paper and hand it to the Secretary by ${dmy(st.due)} (Rule 58A, MCS Rules 1961)`);
-    const m = { subject: 'Nyati IRIS: committee undertaking and M-20 bond', body: `Dear ${first},\n\nAs ${x.role || 'committee member'} of Nyati IRIS CHS${x.tookOfficeOn ? ` from ${dmy(x.tookOfficeOn)}` : ''}, ${parts.join('; and ')}.\n\nRegards,\n${me?.name || ''}, ${me?.role || 'Managing Committee'}\nNyati IRIS Co-op. Housing Society Ltd.` };
+    const m = { subject: 'Nyati IRIS: committee undertaking and M-20 bond', body: `Dear ${first},\n\nAs ${x.role || 'committee member'} of Nyati IRIS CHS${x.tookOfficeOn ? ` from ${dmy(x.tookOfficeOn)}` : ''}, ${parts.join('; and ')}.\n\n${SIGN_OFF}` };
     return `${waNumber(mobile) ? `<a class="btn btn-small" href="${esc(waLink(mobile, m))}" target="_blank" rel="noopener">WhatsApp reminder</a>` : ''}${validEmail(email) ? `<a class="btn btn-small" href="${esc(mailLink(email, m, societyCc()))}">Email reminder</a>` : ''}`;
   };
   $('#mc-rows').innerHTML = active.map((x) => {
@@ -3616,8 +3616,8 @@ function renderStrays() {
     const unit = x.unit && !String(x.unit).startsWith('Staff') ? memberUnitLabel(x.unit) : '';
     const closed = formFilled(x) && !x.events.some((e) => e.method === 'google' && e.result === 'ok');
     const body = closed
-      ? `Dear ${first || 'member'},\n\nYou started registering${unit ? ` for ${unit}` : ''} on the Nyati IRIS website, but Google sign-in didn’t finish, so your request didn’t reach the committee.\n\nTo finish:\n1. Open ${link} in Chrome.\n2. Choose “New here? Register” and fill in your name, unit and mobile number.\n3. Press “Continue with Google and send request”, choose your Gmail in the Google window and wait until it says “Signed in”. Please don’t close the Google window or press Back.\n\nIf it still doesn’t work, reply to this message and we’ll help.\n\nRegards,\n${me?.name || 'Managing Committee'}\nNyati IRIS Co-op. Housing Society Ltd.`
-      : `Dear ${first || 'member'},\n\nWe noticed you tried to sign in to the Nyati IRIS website. To get access, please register first:\n\n1. Open ${link}\n2. Choose “New here? Register”.\n3. Choose who you are (member of a unit, or Society staff), fill in your name, unit and mobile number.\n4. Press “Continue with Google and send request” and choose your Gmail${x.email ? ` (${x.email})` : ''}.\n\nThe committee will check and approve your request. After that, open the same page, choose “Sign in” and use the same Gmail.\n\nRegards,\n${me?.name || 'Managing Committee'}\nNyati IRIS Co-op. Housing Society Ltd.`;
+      ? `Dear ${first || 'member'},\n\nYou started registering${unit ? ` for ${unit}` : ''} on the Nyati IRIS website, but Google sign-in didn’t finish, so your request didn’t reach the committee.\n\nTo finish:\n1. Open ${link} in Chrome.\n2. Choose “New here? Register” and fill in your name, unit and mobile number.\n3. Press “Continue with Google and send request”, choose your Gmail in the Google window and wait until it says “Signed in”. Please don’t close the Google window or press Back.\n\nIf it still doesn’t work, reply to this message and we’ll help.\n\n${SIGN_OFF}`
+      : `Dear ${first || 'member'},\n\nWe noticed you tried to sign in to the Nyati IRIS website. To get access, please register first:\n\n1. Open ${link}\n2. Choose “New here? Register”.\n3. Choose who you are (member of a unit, or Society staff), fill in your name, unit and mobile number.\n4. Press “Continue with Google and send request” and choose your Gmail${x.email ? ` (${x.email})` : ''}.\n\nThe committee will check and approve your request. After that, open the same page, choose “Sign in” and use the same Gmail.\n\n${SIGN_OFF}`;
     const subject = closed ? 'Nyati IRIS website: finishing your registration' : 'Nyati IRIS website: how to register';
     const m = { subject, body };
     const log = rmLog.filter((r) => r.kind === 'unfinished' && r.key === `try:${x.key}`), last = log[0];
@@ -4475,7 +4475,7 @@ function renderStaffRequests() {
 function staffNotify(r, action) {
   const box = $('#staff-notice');
   const first = (r.name || '').split(' ')[0] || 'Sir / Madam';
-  const sign = `\n\nRegards,\n${/@/.test(me?.name || '') || !me?.name ? 'Managing Committee' : me.name}\nNyati IRIS Co-op. Housing Society Ltd.`;
+  const sign = `\n\n${SIGN_OFF}`;
   const link = SITE_LINK.replace('/#member', '/admin.html');
   const t = action === 'approved'
     ? { subject: `Nyati IRIS: your access as ${r.role} is approved`, body: `Dear ${first},\n\nYour access to the Society’s accounts as ${r.role} has been approved${r.until ? ` until ${r.until}` : ''}. Open ${link} and sign in with ${r.email}.${r.agreement ? ' Please read and accept the staff agreement shown at your first sign-in.' : ''}${sign}` }

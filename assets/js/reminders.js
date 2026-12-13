@@ -23,14 +23,17 @@ export const REMINDER_KINDS = {
   }
 };
 
+/** 4.4.1: every message to members and staff is signed by the committee — never a person's name, office or email. */
+export const COMMITTEE = 'Management Committee';
+export const SIGN_OFF = `Regards,\n${COMMITTEE}\nNyati IRIS Co-op. Housing Society Ltd.`;
+
 export const SITE_MEMBER_LINK = 'https://www.nyatiiris.com/#member';
 
 /** The message for one person. Missing details are replaced by sensible words rather than left blank. */
 export function fillReminder(tpl, p, sender) {
   const first = String(p.name || '').replace(/^(mr|mrs|ms|dr|shri|smt)\.?\s+/i, '').split(' ')[0] || 'Member';
-  // 3.40.1: never an email address in the sign-off (an account without a name shows only the office)
-  const nm = /@/.test(sender?.name || '') ? '' : String(sender?.name || '').trim();
-  const sign = `Regards,\n${[nm, sender?.role].filter(Boolean).join(', ') || 'Managing Committee'}\nManaging Committee, Nyati IRIS Co-op. Housing Society Ltd.`;
+  // 4.4.1: signed by the committee only (no name, office or email of the person sending it)
+  const sign = SIGN_OFF;
   const vals = { name: first, fullname: p.name || 'Member', unit: p.unitLabel || p.unit || 'your unit', email: p.email || 'your email address',
     mobile: p.mobile ? `+91 ${p.mobile}` : 'your mobile number', link: SITE_MEMBER_LINK, sign };
   const fill = (t) => String(t || '').replace(/\{(name|fullname|unit|email|mobile|link|sign)\}/g, (_, k) => vals[k]);
@@ -54,5 +57,5 @@ export const mailLink = (email, m, cc = '') => `mailto:${encodeURIComponent(emai
 /** 3.22: the invitation for someone the committee pre-registered by email. */
 export const PREREG_MESSAGE = {
   subject: 'Nyati IRIS: your access to the Society’s portal for {unit} is ready',
-  body: 'Dear {name},\n\nThe Managing Committee has registered {email} for {unit} on the Society’s portal, from the Society’s records. To start:\n\n1. Open {link}\n2. Press “Sign in with Google” and choose {email}.\n3. Confirm your mobile number and accept the member portal agreement.\n\nYou will then see your bills, receipts and balance and the Society’s notices, and can upload your unit’s documents.\n\n{sign}'
+  body: 'Dear {name},\n\nThe Management Committee has registered {email} for {unit} on the Society’s portal, from the Society’s records. To start:\n\n1. Open {link}\n2. Press “Sign in with Google” and choose {email}.\n3. Confirm your mobile number and accept the member portal agreement.\n\nYou will then see your bills, receipts and balance and the Society’s notices, and can upload your unit’s documents.\n\n{sign}'
 };

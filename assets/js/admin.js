@@ -3836,7 +3836,7 @@ async function loadWebsite() {
   renderCommitteeRows();
   fillLookForm();
   const sf = $('#show-form'), show = site.show || {};
-  ['committee', 'auditCommittee', 'allDuesOption'].forEach((k) => (sf[k].checked = show[k] === true));
+  ['committee', 'auditCommittee', 'allDuesOption', 'applications'].forEach((k) => (sf[k].checked = show[k] === true));
   const cf = $('#contact-form');
   cf.contactNo.value = site.society.contactNo || '';
   cf.hours.value = site.contact?.hours || '';
@@ -3984,7 +3984,7 @@ function wireWebsite() {
   // 3.42: what the website and the member pages show (public/site.show; everything hidden until ticked)
   $('#show-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const f = e.currentTarget, show = Object.fromEntries(['committee', 'auditCommittee', 'allDuesOption'].map((k) => [k, f[k].checked]));
+    const f = e.currentTarget, show = Object.fromEntries(['committee', 'auditCommittee', 'allDuesOption', 'applications'].map((k) => [k, f[k].checked]));
     await busy($('button[type=submit]', f), async () => {
       try { await saveSite({ show }); setMsg(f, 'Saved. Pages opened from now on show only what is ticked.', true); }
       catch (err) { setMsg(f, errorText(err)); }

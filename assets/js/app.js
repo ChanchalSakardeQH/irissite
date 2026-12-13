@@ -13,6 +13,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 /* ---------- Tabs (hash routing) ---------- */
+let applicationsShown = false;   // 4.2.2: the member page applications box, when shown
 let committeeShown = false;   // 3.42: the Committee page only when the committee chooses to show it (Accounts → Website)
 function showTab() {
   let id = location.hash.slice(1);
@@ -139,7 +140,7 @@ function renderDues() {
   $('#dues-summary').innerHTML = summaryHTML(shown.length, totalsFor(shown, state.block === 'all' ? null : state.block));
   $('#amounts-toggle').innerHTML = `${EYE} ${state.revealed ? 'Hide amounts' : 'Show amounts'}`;
   $('#amounts-note').innerHTML = !state.revealed ? 'Amounts are hidden. Members can sign in to see them.'
-    : full?.ownOnly ? `Showing the amount of your own unit (${esc(full.units[0].unit)}). Other units’ amounts are shown only to members the committee allows: apply under <a href="#member">Society accounts</a> on your member page.`
+    : full?.ownOnly ? `Showing the amount of your own unit (${esc(full.units[0].unit)}). Other units’ amounts are shown only to members the committee allows${applicationsShown ? ': apply under <a href="#member">Society accounts</a> on your member page' : ''}.`
     : 'Amounts shown because you are signed in and allowed to see all units.';
 }
 
@@ -362,6 +363,7 @@ loadSiteContent().then((site) => {
     initFirebase().then((fb) => fb && fb.A.onAuthStateChanged(fb.auth, (u) => applyBanner(site.banner, 'public', Boolean(u)))).catch(() => {});
   }
   committeeShown = site.show?.committee === true;
+  applicationsShown = site.show?.applications === true;   // 4.2.2
   $('#nav-committee').hidden = !committeeShown;
   if (committeeShown && location.hash === '#committee') showTab();
   const list = [...(site.notices || [])].sort((a, b) => b.date.localeCompare(a.date));

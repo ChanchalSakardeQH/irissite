@@ -1055,6 +1055,8 @@ async function loadSiteShow() {
 async function loadAccessRequests() {
   const { F, db } = fb;
   const box = $('#sa-request'), form = $('#sa-req-form');
+  // 4.2.2: the applications box is shown only when the committee turns it on (Website → Show on the website)
+  if (siteShow.applications !== true) { box.hidden = true; return; }
   // without the option, “all units” counts as given: it can't be asked for (a member already given it keeps it)
   const optAll = siteShow.allDuesOption === true, hasAll = profile.seeAllDues === true || !optAll, hasAcc = seesAccounts();
   $('#sa-intro-alldues').hidden = !optAll;

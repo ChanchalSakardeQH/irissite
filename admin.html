@@ -108,7 +108,7 @@
     <!-- BILLS -->
     <section class="tab" data-tab="bills" hidden>
       <h1>Bills</h1>
-      <p class="muted">Bills are created once per unit per month. Running it again for the same month only adds bills for units that don’t have one yet. On the 1st of every month they are created automatically.</p>
+      <p class="muted">Bills are first made as a <strong>draft for review</strong>, which members do not see. The Accountant, the Treasurer and the Chairman each approve it (or return it for changes); then an email with the bills goes to the Society’s address, and the Website administrator publishes it to the members. Make as many versions as needed to compare; only one version of a month can be published, once per unit.</p>
       <form id="gen-form" class="form entry-form" data-perm="generateBills" novalidate>
         <label>Month<input type="month" name="month" required></label>
         <label>Bill date<input type="date" name="billDate" required></label>
@@ -127,12 +127,35 @@
         <label>Apply extra to
           <select name="extraBlock"><option value="all">All units</option></select>
         </label>
+        <label class="wide">Note for this version <span class="muted">(optional: what is different, e.g. “interest at 12%”)</span><input type="text" name="note" maxlength="200"></label>
         <p class="form-msg" role="alert"></p>
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit">Generate bills</button>
+          <button class="btn btn-primary" type="submit">Make draft bills for review</button>
           <span id="gen-progress" class="muted"></span>
         </div>
       </form>
+
+      <!-- 4.6.0: drafts waiting for approval, and every version on record -->
+      <section class="br-box" id="br-box" data-need="view">
+        <h2>Bills for review <span class="muted" id="br-count"></span></h2>
+        <details class="callout small-note no-print"><summary>Who approves the bills: <span id="br-ap-sum"></span></summary>
+          <form id="br-ap-form" class="form" novalidate>
+            <div class="check-row"><label class="inline-label"><input type="checkbox" name="accountant"> Accountant</label><label class="inline-label"><input type="checkbox" name="treasurer"> Treasurer</label><label class="inline-label"><input type="checkbox" name="chairman"> Chairman</label></div>
+            <p class="muted">Each draft needs the approval of every one ticked (the person holding that post approves, from their own login). Changes apply to drafts made from now on. Set by the Chairman, Treasurer or Website administrator.</p>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions"><button class="btn btn-small" type="submit">Save</button></div>
+          </form>
+        </details>
+        <div class="filter-row no-print"><label>Show<select id="br-show"><option value="open">Waiting (draft, approved, returned)</option><option value="all">All versions</option><option value="published">Published</option><option value="discarded">Discarded</option><option value="superseded">Not used</option><option value="withdrawn">Withdrawn</option></select></label></div>
+        <div id="br-list"></div>
+        <div id="br-view" class="br-view" hidden>
+          <p class="print-only" id="br-print-head"></p>
+          <div id="br-head"></div>
+          <div class="filter-row no-print"><label>Compare<select id="br-compare"></select></label><label id="br-only-wrap" class="inline-label" hidden><input type="checkbox" id="br-only" checked> Only units that differ</label></div>
+          <div id="br-cmp"></div>
+          <div id="br-rows"></div>
+        </div>
+      </section>
 
       <details class="callout pi-box" id="pi-box" hidden>
         <summary><strong>Interest on past arrears</strong> <span class="muted" id="pi-sum"></span></summary>
@@ -2136,7 +2159,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.5.0</p>
+    <p class="muted mt" id="version-note">Software version 4.6.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

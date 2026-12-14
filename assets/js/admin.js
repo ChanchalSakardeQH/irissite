@@ -6,6 +6,7 @@ import { loadMyAgreements, loadArchive, buildArchive, accountState, istText as a
 import { setAuditActor, auditIn, auditNow, diffFields, ACTIONS, GROUPS, actionLabel, actionGroup, loadAudit, loadUnitAudit, undoneMap, fixFor, balanceMismatches, auditCsv as trailCsv, ms as auMs } from './audit.js';
 import { initExpenses, loadExpenses, openExpenseById, prefillExpense } from './expenses.js';
 import { initDefaulters, loadDefaulters, unitStatusNow } from './defaulters.js';
+import { initBillRuns, loadBillRuns, makeDraft } from './billruns.js';
 import { initBankBook, loadBankBook, linkReceipt } from './bankbook.js';
 import { guardedDelete, keepCopy, askReason } from './recycle.js';
 import { autoMonths } from './monthpick.js';
@@ -382,6 +383,8 @@ function wireOnce() {
   initExpenses({ fb, uid: () => uid, me: () => me, canDo, busy, setMsg, saveBlob, errorText, units: () => units, lastBilled: () => lastBilled(),
     reloadBilling: async () => { billing = await loadBilling(fb); return lastBilled(); } });
   initCorrespondence({ fb, uid: () => uid, me: () => me, canDo, busy, setMsg, saveBlob, errorText, units: () => units });
+  initBillRuns({ fb, uid: () => uid, me: () => me, can: canDo, busy, setMsg, saveBlob, errorText, askApproval,
+    onPublished: async (m) => { await refreshCore(); $('#bills-month').value = m; await listBills(m); renderPiRuns().catch(() => {}); } });   // 4.6.0
   initDefaulters({ fb, uid: () => uid, me: () => me, can: canDo, busy, setMsg, saveBlob, errorText, askApproval, units: () => units, committee: () => staffList });   // 4.5.0
   initBankBook({ fb, canDo, myName: () => me?.name || '', busy: (b, fn) => (b ? busy(b, fn) : fn()), errorText, saveBlob, openExpense: openExpenseById,
     recordReceiptFrom: receiptFromBank,
@@ -481,6 +484,11 @@ async function doWithdraw(e) {
       const done = await guardedDelete(fb, { kind: 'Bills withdrawn', title: `${label}: ${p.bills.length} bills`, data, question: `Why are the ${label} bills being withdrawn?` },
         async (reason) => {
           const r = await withdrawMonth(fb, p, { reason, blocks: dues.blocks, onProgress: (i, n) => setMsg(msg, `Withdrawing ${i} of ${n}…`, true) });
+          // 4.6.0: the published version of the month is marked withdrawn (kept on record); a new draft can then be made
+          const runs = await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db, 'billRuns'), fb.F.where('month', '==', p.monthKey))).catch(() => ({ docs: [] }));
+          for (const d of runs.docs.filter((x) => x.data().status === 'published')) {
+            await fb.F.updateDoc(d.ref, { status: 'withdrawn', withdrawnReason: reason, withdrawnBy: uid, withdrawnAt: fb.F.serverTimestamp(), updatedAt: fb.F.serverTimestamp() }).catch(() => {});
+          }
           setMsg(msg, `Done: ${r.bills} bills of ${label} withdrawn${r.runs ? `, ${r.runs} interest calculation${r.runs === 1 ? '' : 's'} removed` : ''}. The last billed month is ${monthLabel(r.prev)} again: make the ${label} bills again when the new figures are ready.`, true);
         });
       if (!done) return;
@@ -524,23 +532,20 @@ function wireBills() {
     const m = Number(monthKey.slice(5, 7));
     const warn = (noRates() ? '\n\nMaintenance rates in Settings are ₹0, so these bills will only carry the other charges.' : '')
       + (billing.liftBilling !== 'monthly' && m === Number(billing.liftBillMonth || 4) ? `\n\nThis month includes the yearly lift charge for units with a lift.` : '');
-    if (!confirm(`Create ${monthLabel(monthKey)} bills for every unit that doesn’t have one yet?${warn}`)) return;
+    if (!confirm(`Make draft ${monthLabel(monthKey)} bills for review, for every unit that doesn’t have a bill yet? Members do not see them until they are approved and published.${warn}`)) return;
 
     setMsg(form, '');
     await busy($('button[type=submit]', form), async () => {
       try {
         billing = await loadBilling(fb);
-        const res = await generateMonth(fb, {
+        // 4.6.0: a draft for review; published by the Website administrator after the approvals
+        const res = await makeDraft({
           monthKey, billDate: String(fd.get('billDate')), dueDate: String(fd.get('dueDate')),
           extras: extraCode ? [{ code: extraCode, amount: extraAmount, basis: String(fd.get('extraBasis')), block: String(fd.get('extraBlock')) }] : [],
-          settings: billing
-        }, (i, n) => { $('#gen-progress').textContent = `${i} of ${n} units…`; });
-        $('#gen-progress').textContent = '';
-        setMsg(form, `${res.made.length} bills created, ${res.skipped.length} already existed.${res.failed.length ? ` <strong>${res.failed.length} failed:</strong> ${res.failed.map((f) => esc(f.unit + ' – ' + f.error)).join('; ')}` : ''}`, !res.failed.length);
-        await refreshCore();
-        $('#bills-month').value = monthKey;
-        await listBills(monthKey);
-        renderPiRuns().catch(() => {});
+          settings: billing, note: String(fd.get('note') || '').trim()
+        });
+        form.note.value = '';
+        setMsg(form, `Version ${res.version} of the ${esc(monthLabel(monthKey))} bills made as a draft: ${res.made} units${res.already.length ? `, ${res.already.length} already billed this month (left out)` : ''}. It is listed under <strong>Bills for review</strong> below, waiting for approval.`, true);
       } catch (err) { setMsg(form, esc(errorText(err))); }
     });
   });
@@ -550,6 +555,8 @@ function wireBills() {
 }
 
 async function loadBills() {
+  $('#br-box').hidden = !canDo('view');
+  if (canDo('view')) loadBillRuns().catch((err) => { $('#br-list').textContent = errorText(err); });
   await listBills($('#bills-month').value || monthOf(todayIST()));
   setupPastInterest().catch((err) => console.warn('past interest', err));
   setupNotices().catch((err) => console.warn('notices', err)).then(() => setupCharges()).catch((err) => console.warn('charges', err));

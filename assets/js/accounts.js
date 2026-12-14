@@ -95,7 +95,7 @@ function patchPublic(tx, F, privRef, privSnap, unit) {
  */
 export async function generateBill(fb, unitId, opts) {
   const { F, db, auth } = fb;
-  const { monthKey, billDate, dueDate, extras = [], liftExpenses = [], ctx, settings, periodFrom, periodTo, source = 'admin' } = opts;
+  const { monthKey, billDate, dueDate, extras = [], liftExpenses = [], ctx, settings, periodFrom, periodTo, source = 'admin', runId = '', runVersion = 0 } = opts;
   const unitRef = F.doc(db, 'units', unitId);
   const billRef = F.doc(db, 'bills', billId(unitId, monthKey));
   const pubRef = F.doc(db, 'private', 'dues');
@@ -119,7 +119,8 @@ export async function generateBill(fb, unitId, opts) {
       unverified: Boolean(unit.unverified),
       liftNotes: calc.liftNotes, liftExpenseIds: calc.liftNotes.map((n) => n.id),
       method: settings?.method || 'agm',
-      source, createdAt: F.serverTimestamp(), createdBy: auth.currentUser?.uid || source
+      source, createdAt: F.serverTimestamp(), createdBy: auth.currentUser?.uid || source,
+      ...(runId ? { runId, runVersion } : {})   // 4.6.0: published from a reviewed and approved draft
     };
     const newBalance = calc.arrears + calc.current;
     const auditId = auditIn(tx, fb, { action: 'bill.generate', unitId, unit: unit.unit, amount: calc.current, debit: calc.current,
@@ -164,6 +165,109 @@ export async function generateMonth(fb, opts, onProgress = () => {}) {
   if (made.length || failed.length) await auditNow(fb, { action: 'bill.month', count: made.length, refNo: opts.monthKey,
     detail: `${monthLabel(opts.monthKey)}: ${made.length} bills made, ${skipped.length} already there or not billed${failed.length ? `, ${failed.length} failed (${failed.slice(0, 10).map((f) => f.unit).join(', ')})` : ''}` });
   return { made, skipped, failed };
+}
+
+/* ---------- 4.6.0: bills made as a draft, reviewed and approved, then published ---------- */
+
+const runSettings = (s) => { const { lastRun, lastBilledMonth, ...rest } = s || {}; return rest; };
+
+/**
+ * Works out a month's bills for every active unit that has none yet, without writing anything: what the bills would be
+ * if published now. { rows: [{ unitId, unit, block, name, type, billNo, arrears, lines, interest, current, total,
+ * adjIds, liftNotes, balanceBefore, interestDueBefore }], already: [unit labels] }
+ */
+export async function computeMonth(fb, { monthKey, billDate, extras = [], settings }) {
+  const { F, db } = fb;
+  const allUnits = await loadUnits(fb);
+  const ctx = buildContext(allUnits);
+  const prepared = prepareExtras(extras, allUnits);
+  const [liftExpenses, pending, existing] = await Promise.all([
+    loadLiftExpensesFor(fb, monthKey), loadPendingAdjustments(fb, monthKey),
+    F.getDocs(F.query(F.collection(db, 'bills'), F.where('month', '==', monthKey)))
+  ]);
+  const billed = new Set(existing.docs.map((d) => d.data().unitId));
+  const rows = [], already = [];
+  for (const u of allUnits.filter((x) => x.active !== false)) {
+    if (billed.has(u.id)) { already.push(u.unit); continue; }
+    const calc = computeBill({ unit: u, settings, monthKey, extras: [...extrasForUnit(prepared, u), ...(pending[u.id] || [])], liftExpenses, ctx });
+    rows.push({ unitId: u.id, unit: u.unit, block: u.block || '', name: u.name || '', type: u.type || '', billNo: billNumber(u.unit, billDate),
+      arrears: calc.arrears, lines: calc.lines, interest: calc.interest, current: calc.current, total: calc.total,
+      adjIds: calc.adjIds || [], liftNotes: calc.liftNotes || [], balanceBefore: round(u.balance), interestDueBefore: round(u.interestDue) });
+  }
+  return { rows, already, units: allUnits, ctx, liftExpenses, prepared, pending };
+}
+
+/** Totals of a draft: units, arrears, this month, total due, and each charge. */
+export function runTotals(rows) {
+  const byCode = {};
+  for (const r of rows) for (const l of r.lines || []) byCode[l.code] = round((byCode[l.code] || 0) + (Number(l.amount) || 0));
+  return { units: rows.length, arrears: round(rows.reduce((s, r) => s + r.arrears, 0)), current: round(rows.reduce((s, r) => s + r.current, 0)),
+    total: round(rows.reduce((s, r) => s + r.total, 0)), byCode };
+}
+
+/** Saves a month's bills as a draft for review (billRuns/{id} and its bills); members do not see it. */
+export async function makeDraftRun(fb, { monthKey, billDate, dueDate, extras = [], settings, note = '', required, byName = '' }) {
+  const { F, db, auth } = fb;
+  assertOpen(settings, billDate);
+  const { rows, already } = await computeMonth(fb, { monthKey, billDate, extras, settings });
+  const prev = await F.getDocs(F.query(F.collection(db, 'billRuns'), F.where('month', '==', monthKey)));
+  const version = prev.docs.reduce((m, d) => Math.max(m, Number(d.data().version) || 0), 0) + 1;
+  const runRef = F.doc(F.collection(db, 'billRuns'));
+  const bounds = monthBounds(monthKey);
+  await F.setDoc(runRef, {
+    month: monthKey, version, billDate, dueDate: dueDate || '', periodFrom: bounds.from, periodTo: bounds.to, extras, note: String(note || '').slice(0, 200),
+    settings: runSettings(settings), totals: runTotals(rows), already: already.length, status: 'draft', required, approvals: {},
+    source: 'admin', createdBy: auth.currentUser?.uid || '', createdByName: byName, createdAt: F.serverTimestamp()
+  });
+  for (let i = 0; i < rows.length; i += 400) {
+    const batch = F.writeBatch(db);
+    for (const r of rows.slice(i, i + 400)) batch.set(F.doc(db, 'billRuns', runRef.id, 'bills', r.unitId), r);
+    await batch.commit();
+  }
+  await auditNow(fb, { action: 'billrun.draft', refNo: monthKey, count: rows.length,
+    detail: `${monthLabel(monthKey)} version ${version}: ${rows.length} draft bills for review, this month ₹${runTotals(rows).current}${note ? ` (${note})` : ''}` }).catch(() => {});
+  return { id: runRef.id, version, made: rows.length, already };
+}
+
+/**
+ * Before publishing: the bills as they would be made now (same settings, extras and dates as the draft), against the
+ * draft. Charges differing (settings, lift expenses or interest on past arrears changed) block the publishing; arrears
+ * differing (receipts or corrections recorded since the review) are listed.
+ */
+export async function checkRun(fb, run, draftRows) {
+  const now = await computeMonth(fb, { monthKey: run.month, billDate: run.billDate, extras: run.extras || [], settings: run.settings });
+  const byUnit = new Map(now.rows.map((r) => [r.unitId, r]));
+  const charges = [], arrears = [], gone = [];
+  const sig = (r) => JSON.stringify((r.lines || []).map((l) => [l.code, round(l.amount)]));
+  for (const d of draftRows) {
+    const n = byUnit.get(d.unitId);
+    if (!n) { gone.push(d.unit); continue; }
+    if (sig(n) !== sig(d) || n.current !== d.current) charges.push({ unit: d.unit, was: d.current, now: n.current });
+    else if (n.arrears !== d.arrears) arrears.push({ unit: d.unit, was: d.arrears, now: n.arrears });
+  }
+  const extra = now.rows.filter((r) => !draftRows.some((d) => d.unitId === r.unitId)).map((r) => r.unit);
+  return { charges, arrears, gone, extra, now };
+}
+
+/** Publishes an approved draft: the bills are made for the members (ledger, balance), as reviewed. */
+export async function publishRun(fb, run, draftRows, { onProgress = () => {} } = {}) {
+  const check = await checkRun(fb, run, draftRows);
+  if (check.charges.length) throw new Error(`The charges are no longer the same as reviewed for ${check.charges.length} unit${check.charges.length === 1 ? '' : 's'} (${check.charges.slice(0, 8).map((c) => c.unit).join(', ')}): make a new draft.`);
+  const made = [], skipped = [], failed = [];
+  const { units: allUnits, ctx, liftExpenses, prepared, pending } = check.now;
+  const list = draftRows.filter((d) => !check.gone.includes(d.unit));
+  for (const [i, d] of list.entries()) {
+    try {
+      const u = allUnits.find((x) => x.id === d.unitId);
+      const extras = [...extrasForUnit(prepared, u), ...(pending[u.id] || [])];
+      const b = await generateBill(fb, d.unitId, { monthKey: run.month, billDate: run.billDate, dueDate: run.dueDate, periodFrom: run.periodFrom, periodTo: run.periodTo,
+        extras, liftExpenses, ctx, settings: run.settings, source: 'review', runId: run.id, runVersion: run.version });
+      (b ? made : skipped).push(d.unit);
+    } catch (err) { failed.push({ unit: d.unit, error: err.message || String(err) }); }
+    onProgress(i + 1, list.length);
+  }
+  if (made.length) await markBilled(fb, run.month, made.length);
+  return { made, skipped: [...skipped, ...check.gone], failed, arrearsChanged: check.arrears };
 }
 
 /** Interest on past arrears approved for a month's bills (billAdjustments, status pending), by unit, as bill extras. */

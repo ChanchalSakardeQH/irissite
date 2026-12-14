@@ -599,3 +599,24 @@ body.admin .site-nav .who[hidden] { display: none; }
   body.printing-df [data-df-del] { display: none !important; }
   body.printing-df .df-law { display: block; } body.printing-df .df-law[open] summary { display: none; }
 }
+
+/* 4.6.0: bills for review */
+.br-box { margin: 1.5rem 0; }
+.br-table tr.on td { background: color-mix(in srgb, var(--accent, #2a4dab) 8%, transparent); }
+.br-table tr.br-published td, .br-table tr.br-superseded td, .br-table tr.br-discarded td { color: var(--muted, #666); }
+.br-chip { display: inline-block; padding: .05rem .45rem; border-radius: 999px; border: 1px solid var(--line); font-size: .85em; white-space: nowrap; }
+.br-chip.ok { background: color-mix(in srgb, var(--ok, #1f7a3a) 14%, transparent); border-color: var(--ok, #1f7a3a); }
+.br-status { font-size: .8em; font-weight: 600; padding: .1rem .5rem; border-radius: 999px; background: var(--surface-2, #eef); }
+.br-status.br-approved { background: color-mix(in srgb, var(--ok, #1f7a3a) 18%, transparent); }
+.br-status.br-returned, .br-status.br-discarded { background: color-mix(in srgb, var(--danger, #a52a2a) 15%, transparent); }
+.br-view { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 10px; }
+.br-approvals { display: grid; gap: .35rem; margin: .5rem 0; }
+.br-ap { padding: .35rem .6rem; border-left: 4px solid var(--line); }
+.br-ap.ok { border-color: var(--ok, #1f7a3a); } .br-ap.bad { border-color: var(--danger, #a52a2a); }
+.br-ap .sub { display: block; }
+tr.br-diff td { background: color-mix(in srgb, var(--warn, #c98a00) 10%, transparent); }
+@media print {
+  body.printing-br .tab:not([data-tab=bills]), body.printing-br section[data-tab=bills] > :not(#br-box), body.printing-br #br-box > :not(#br-view),
+  body.printing-br .no-print, body.printing-br #admin-nav, body.printing-br header { display: none !important; }
+  body.printing-br .br-table { font-size: 8.5pt; }
+}

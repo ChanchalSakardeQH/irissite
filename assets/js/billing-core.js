@@ -36,11 +36,62 @@ export const PARTICULARS = [
   ['loan', 'Loan Instalment & Interest', true],
   ['leaseRent', 'Lease Rent / N.A. Tax', true],
   // 3.30: charges recovered from particular units
-  ['conveyance', 'Deemed Conveyance Legal Fee', true],
+  ['conveyance', 'Deemed Conveyance Legal Fees', true],
   ['recovery', 'Legal Notice & Recovery Expenses', true]
 ];
 export const LABEL = Object.fromEntries(PARTICULARS.map(([c, l]) => [c, l]));
 export const OPTIONAL = new Set(PARTICULARS.filter((p) => p[2]).map((p) => p[0]));
+
+/* ---------- 4.6.1: one-time charges, named on every bill ---------- */
+
+/** Charges made once (not monthly), followed on the later bills until paid. */
+export const ONE_TIME = new Set(['conveyance']);
+
+/** A bill as it is shown: lines the Society reads under another head (PROFILE.billLineFixes) relabelled. */
+export function readBill(b) {
+  const fixes = (PROFILE.billLineFixes || []).filter((f) => f.month === b?.month);
+  if (!b || !fixes.length) return b;
+  return { ...b, lines: (b.lines || []).map((l) => {
+    const f = fixes.find((x) => x.from === l.code);
+    return f ? { ...l, code: f.to, label: LABEL[f.to] || l.label, ...(f.detail ? { detail: f.detail } : {}) } : l;
+  }) };
+}
+
+/** A ledger line as it is shown: a bill entry names the one-time charge it carried (e.g. the Deemed Conveyance). */
+export function ledgerText(e, bill = null) {
+  const p = String(e?.particulars || '');
+  if (e?.kind !== 'bill' || /\(incl\. /.test(p)) return p;
+  const lines = bill ? readBill(bill).lines || []
+    : (PROFILE.billLineFixes || []).filter((f) => String(e.ref || '').endsWith(`_${f.month}`) && ONE_TIME.has(f.to)).map((f) => ({ code: f.to }));
+  const names = [...new Set(lines.filter((l) => ONE_TIME.has(l.code)).map((l) => LABEL[l.code] || l.code))];
+  return names.length ? `${p} (incl. ${names.join(', ')})` : p;
+}
+
+/**
+ * The one-time charges billed to the unit before this bill, and how much of each is still in its arrears (payments
+ * clear the oldest dues first): [{ code, label, amount, date, billNo, unpaid }]. With the unit's ledger, the charges
+ * made after each one come from it; without, from the bills in between.
+ */
+export function oneTimeCharges(bill, bills = [], entries = null) {
+  const earlier = (bills || []).filter((x) => x && x.billDate < bill.billDate && x.unitId === bill.unitId).map(readBill);
+  const out = [];
+  for (const e of earlier) {
+    for (const l of e.lines || []) {
+      if (!ONE_TIME.has(l.code) || !(Number(l.amount) > 0)) continue;
+      const after = entries
+        ? entries.filter((x) => x.date > e.billDate && x.date < bill.billDate && !['opening', 'reversal', 'memo'].includes(x.kind)).reduce((s, x) => s + (Number(x.debit) || 0), 0)
+        : earlier.filter((x) => x.billDate > e.billDate).reduce((s, x) => s + (Number(x.current) || 0), 0);
+      out.push({ code: l.code, label: LABEL[l.code] || l.label, amount: round(l.amount), date: e.billDate, billNo: e.billNo,
+        unpaid: round(Math.max(0, Math.min(Number(l.amount), round(bill.arrears) - after))) });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+/** One line for the bill: "includes …" or "… paid". */
+export function oneTimeNote(c) {
+  const what = `${c.label} ₹${money(c.amount, { slash: false })} (bill ${c.billNo} of ${ddmmyyyy(c.date)})`;
+  return c.unpaid <= 0 ? `${what}: paid` : c.unpaid < c.amount ? `includes ₹${money(c.unpaid, { slash: false })} still unpaid of the ${what}` : `includes the ${what}, unpaid`;
+}
 
 /** Monthly amounts set per charge category in Settings (and overridable per unit). */
 export const CATEGORY_MONTHLY = ['maintenance', 'water', 'parking', 'education', 'federation', 'election'];

@@ -5,7 +5,7 @@ import { enableTableSort } from './tablesort.js';
 import { signInWithGoogle, finishGoogleRedirect, signInWithPassword, logSignIn, showMsg, setSignInWho } from './signin.js';
 import { initOfflineUi, markSaved, saveForOffline } from './offline.js';
 import { getDues, fmt, esc, ownerCell, RELATIONS, relationLabel } from './data.js';
-import { ddmmyyyy, monthLabel, money, todayIST } from './billing-core.js';
+import { ddmmyyyy, monthLabel, money, todayIST, ledgerText } from './billing-core.js';
 import { mergeLedger } from './accounts.js';
 import { SELF_REGISTER_ROLES, rolePolicy, PERM_LABEL } from './staff.js';
 import { loadPastReceipts, preLedger } from './pastreceipts.js';
@@ -977,7 +977,7 @@ async function loadAccount() {
   let bal = 0;
   $('#account-ledger').innerHTML = entries.map((e) => {
     bal += (e.debit || 0) - (e.credit || 0);
-    return `<tr${e.kind === 'memo' ? ' class="muted"' : ''}><td>${ddmmyyyy(e.date)}</td><td>${esc(e.particulars)}</td><td>${esc(e.receipt || '')}</td>
+    return `<tr${e.kind === 'memo' ? ' class="muted"' : ''}><td>${ddmmyyyy(e.date)}</td><td>${esc(ledgerText(e))}</td><td>${esc(e.receipt || '')}</td>
       <td class="num">${e.debit ? fmt(e.debit) : ''}</td><td class="num">${e.credit ? fmt(e.credit) : ''}</td>
       <td class="num">${bal < 0 ? `<span class="amt-credit">${fmt(-bal)} Cr</span>` : fmt(bal)}</td></tr>`;
   }).join('') || '<tr><td colspan="6" class="empty">No account entries yet.</td></tr>';

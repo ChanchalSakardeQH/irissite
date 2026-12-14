@@ -6,7 +6,7 @@
  */
 import { mergeLedger } from './accounts.js';
 import { preLedger, loadPastReceipts } from './pastreceipts.js';
-import { financialYear, money, ddmmyyyy, monthLabel, LIFT_GROUPS, LABEL, liftGroupFor, liftLabel } from './billing-core.js';
+import { financialYear, money, ddmmyyyy, monthLabel, LIFT_GROUPS, LABEL, liftGroupFor, liftLabel, readBill, ledgerText, oneTimeCharges, oneTimeNote, ONE_TIME } from './billing-core.js';
 import { esc } from './data.js';
 import { DUES_DAYS } from './memberagreement.js';
 
@@ -36,7 +36,7 @@ export async function loadExplainData(fb, bill) {
     unit: unitSnap?.exists() ? unitSnap.data() : null,
     ledgerRead: Boolean(ledgerSnap),
     entries: mergeLedger(live, tallySnap?.exists() ? tallySnap.data() : null, preLedger(id, audits, receipts)),
-    bills: (billsSnap?.docs || []).map((d) => ({ id: d.id, ...d.data() })),
+    bills: (billsSnap?.docs || []).map((d) => readBill({ id: d.id, ...d.data() })),   // 4.6.1: lines under their proper head
     pastInterest: (adjSnap?.docs || []).map((d) => ({ id: d.id, ...d.data() }))
       .filter((a) => a.code === 'interest' && a.month === bill.month && ['billed', 'pending'].includes(a.status) && Array.isArray(a.months))
   };
@@ -130,6 +130,9 @@ function headsAnnex(b, data, site) {
   const used = HEADS.filter(([k]) => rows.some((r) => Math.abs(r[k]) >= 1));
   const tot = Object.fromEntries(used.map(([k]) => [k, rows.reduce((t, r) => t + r[k], 0)]));
   const g = data.unit ? liftGroupFor({ block: b.block, ...data.unit }) : '';
+  // 4.6.1: the one-time charges up to this bill (e.g. the Deemed Conveyance Legal Fees), named
+  const once = (data.bills || []).filter((x) => x.billDate < b.billDate).flatMap((x) => (x.lines || []).filter((l) => ONE_TIME.has(l.code) && l.amount > 0)
+    .map((l) => ({ label: LABEL[l.code] || l.label, amount: l.amount, billNo: x.billNo, date: x.billDate })));
   return `<section class="sheet explain annex"><div class="x-wrap">
     <h2>Annexure B – What was charged, by head${lift.length || g ? ', and the lift' : ''}</h2>
     <p class="x-sub">Bill ${esc(b.billNo)} · ${esc(b.unit)}${b.name ? `, ${esc(b.name)}` : ''} · everything charged up to this bill</p>
@@ -137,6 +140,7 @@ function headsAnnex(b, data, site) {
     <table class="x-table"><thead><tr><th>Year</th>${used.map(([, l]) => `<th class="num">${esc(l)}</th>`).join('')}<th class="num">Total charged</th></tr></thead>
       <tbody>${rows.map((r) => `<tr><td>${esc(r.fy)}</td>${used.map(([k]) => `<td class="num">${Math.abs(r[k]) >= 1 ? rs(r[k]) : ''}</td>`).join('')}<td class="num"><b>${rs(r.total)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Total</td>${used.map(([k]) => `<td class="num">${rs(tot[k])}</td>`).join('')}<td class="num"><b>${rs(rows.reduce((t, r) => t + r.total, 0))}</b></td></tr></tfoot></table>
+    ${once.length ? `<p class="x-note"><b>One-time charges</b> (in <i>Other charges</i>): ${once.map((c) => `${esc(c.label)} ${rs(c.amount)}, bill ${esc(c.billNo)} of ${ddmmyyyy(c.date)}`).join('; ')}. Charged once; not charged again.</p>` : ''}
     ${g || lift.length ? `<h3>The lift${g ? ` (${esc(LIFT_GROUPS[g] || g)})` : ''}</h3>
     <p>${g ? `This unit is served by the ${esc(LIFT_GROUPS[g] || g)}. ` : ''}The lift is charged separately from maintenance, only to the units it serves: the yearly lift contribution fixed by the General Body, and the lift’s AMC, repairs and other costs shared equally by the units served (each share is on the bill of its month). These are the lift charges in this unit’s account:</p>
     ${lift.length ? `<table class="x-table"><thead><tr><th>Date</th><th>Particulars</th><th class="num">Amount</th></tr></thead><tbody>${lift.map((x) => `<tr><td>${ddmmyyyy(x.date)}</td><td>${esc(x.text)}</td><td class="num">${rs(x.amount)}</td></tr>`).join('')}</tbody>
@@ -186,7 +190,8 @@ const UNIT_FIELDS = [
 ];
 
 /** The page itself. site: public site settings (society, interest periods, basis text). */
-export function explainHTML(b, data, site, basis = '') {
+export function explainHTML(b0, data, site, basis = '') {
+  const b = readBill(b0);
   const u = data.unit || {};
   const g = data.unit ? liftGroupFor({ block: b.block, ...u }) : '';
   const lift = g ? LIFT_GROUPS[g] || g : 'No lift';
@@ -220,9 +225,11 @@ export function explainHTML(b, data, site, basis = '') {
     const pays = before.filter((e) => e.kind === 'payment' && e.credit);
     const last = pays.at(-1);
     const recent = before.slice(-12);
+    const byBillX = new Map((data.bills || []).map((x) => [x.id, x]));
+    const oneTime = oneTimeCharges(b, data.bills || [], data.entries || null);
     let run = r2(sum - recent.reduce((t, e) => t + (e.debit || 0) - (e.credit || 0), 0));
     const recRows = recent.map((e) => { run = r2(run + (e.debit || 0) - (e.credit || 0));
-      return `<tr><td>${ddmmyyyy(e.date)}</td><td>${esc(e.particulars)}${e.receipt ? ` <small>${esc(e.receipt)}</small>` : ''}</td><td class="num">${e.debit ? rs(e.debit) : ''}</td><td class="num">${e.credit ? rs(e.credit) : ''}</td><td class="num">${rs(run)}</td></tr>`; }).join('');
+      return `<tr><td>${ddmmyyyy(e.date)}</td><td>${esc(ledgerText(e, byBillX.get(e.ref)))}${e.receipt ? ` <small>${esc(e.receipt)}</small>` : ''}</td><td class="num">${e.debit ? rs(e.debit) : ''}</td><td class="num">${e.credit ? rs(e.credit) : ''}</td><td class="num">${rs(run)}</td></tr>`; }).join('');
     const yearAgo = `${Number(b.billDate.slice(0, 4)) - 1}${b.billDate.slice(4)}`;
     const paid12 = pays.filter((e) => e.date > yearAgo).reduce((t, e) => t + e.credit, 0);
     arrearsHTML = `
@@ -230,6 +237,7 @@ export function explainHTML(b, data, site, basis = '') {
       <table class="x-table"><thead><tr><th>Year (Apr–Mar)</th><th class="num">Brought forward</th><th class="num">Charged</th><th class="num">Paid</th><th class="num">Other entries</th><th class="num">Carried forward</th></tr></thead>
         <tbody>${yrRows || '<tr><td colspan="6">No entries.</td></tr>'}</tbody>
         <tfoot><tr><td colspan="5">Arrears on this bill</td><td class="num"><b>${rs(b.arrears)}</b></td></tr></tfoot></table>
+      ${oneTime.length ? `<p><b>One-time charges billed earlier:</b> ${oneTime.map((c) => esc(oneTimeNote(c))).join('; ')}. Charged once; they are not charged again.</p>` : ''}
       ${Math.abs(diff) >= 1 ? `<p class="x-note">The entries above come to ${rs(sum)}; the difference of ${rs(diff)} is from entries recorded or corrected after this bill was made. Your statement on the member page shows them.</p>` : ''}
       <p class="x-facts">${last ? `Last payment before this bill: ${rs(last.credit)} on ${ddmmyyyy(last.date)}. ` : 'No payment is recorded before this bill. '}Paid in the 12 months before this bill: ${rs(paid12)}.</p>
       ${recRows ? `<p><b>Latest entries</b> (the full statement, from the first year, is on the member page):</p>
@@ -301,7 +309,7 @@ export function ledgerHTML(b, data, site, { fold = false } = {}) {
     bal = r2(bal + (e.debit || 0) - (e.credit || 0)); dr += e.debit || 0; cr += e.credit || 0;
     const tag = SOURCE_TAG[e.source] ? ` <small class="l-tag">${SOURCE_TAG[e.source]}</small>` : '';
     const memo = e.kind === 'memo';
-    rows += `<tr${memo ? ' class="l-memo"' : e.ref === b.id ? ' class="l-this"' : ''}><td>${ddmmyyyy(e.date)}</td><td>${esc(e.particulars)}${tag}${memo && e.memo ? ` <small>(₹ ${money(e.memo, { slash: false })}, not part of the balance)</small>` : ''}</td>
+    rows += `<tr${memo ? ' class="l-memo"' : e.ref === b.id ? ' class="l-this"' : ''}><td>${ddmmyyyy(e.date)}</td><td>${esc(ledgerText(e, (data.bills || []).find((x) => x.id === e.ref)))}${tag}${memo && e.memo ? ` <small>(₹ ${money(e.memo, { slash: false })}, not part of the balance)</small>` : ''}</td>
       <td>${esc(e.receipt || '')}</td><td class="num">${e.debit ? money(e.debit, { slash: false }) : ''}</td><td class="num">${e.credit ? money(e.credit, { slash: false }) : ''}</td><td class="num">${rs(bal)}</td></tr>`;
   }
   const diff = r2(b.total - bal);

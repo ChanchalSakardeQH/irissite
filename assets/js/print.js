@@ -5,7 +5,7 @@ import { initFirebase, currentUser, errorText } from './firebase.js';
 import { initOfflineUi } from './offline.js';
 initOfflineUi();
 import { loadSite } from './accounts.js';
-import { LABEL as LABEL_OF, PARTICULARS, OPTIONAL, STATUSES, LIFT_GROUPS, liftLabel, money, amountInWords, ddmmyyyy, longDate, monthLabel } from './billing-core.js';
+import { readBill, oneTimeCharges, oneTimeNote, LABEL as LABEL_OF, PARTICULARS, OPTIONAL, STATUSES, LIFT_GROUPS, liftLabel, money, amountInWords, ddmmyyyy, longDate, monthLabel } from './billing-core.js';
 import { esc } from './data.js';
 import { DEFAULT_SITE } from './defaults.js';
 import { loadExplainData, explainHTML, ledgerHTML } from './billexplain.js';
@@ -58,7 +58,7 @@ async function main() {
     const b = { id: s.id, ...s.data() };
     const x = await loadExplainData(fb, b);
     // 3.35: and the unit's ledger (…&ledger=1, or the toolbar box)
-    html = billHTML(b, site) + explainHTML(b, x, site, basisText(b, site)) + ledgerHTML(b, x, site, { fold: Boolean(b.quietRevision) });
+    html = billHTML(b, site, x) + explainHTML(b, x, site, basisText(b, site)) + ledgerHTML(b, x, site, { fold: Boolean(b.quietRevision) });
     explainToggle(true);
     ledgerToggle(withLedger);
     title = `Bill ${s.data().billNo}`;
@@ -76,7 +76,7 @@ async function main() {
       const bs = u.billId ? await F.getDoc(F.doc(db, 'bills', u.billId)).catch(() => null) : null;
       const b = bs?.exists() ? { id: bs.id, ...bs.data() } : null;
       const x = b ? await loadExplainData(fb, b) : null;
-      parts.push(`<div class="n-set" data-unit="${esc(u.unitId)}">${noticePages(run, u, site, head(site))}${b ? billHTML(b, site) + explainHTML(b, x, site, basisText(b, site)) + ledgerHTML(b, x, site, { fold: Boolean(b.quietRevision) }) : ''}</div>`);
+      parts.push(`<div class="n-set" data-unit="${esc(u.unitId)}">${noticePages(run, u, site, head(site))}${b ? billHTML(b, site, x) + explainHTML(b, x, site, basisText(b, site)) + ledgerHTML(b, x, site, { fold: Boolean(b.quietRevision) }) : ''}</div>`);
     }
     html = parts.join('');
     explainToggle(true);
@@ -98,7 +98,9 @@ async function main() {
     const withX = params.get('explain') === '1';
     if (withX || withLedger) $('#msg').textContent = `Reading the accounts of ${bills.length} units…`;
     const xs = withX || withLedger ? await Promise.all(bills.map((b) => loadExplainData(fb, b))) : [];
-    html = bills.map((b, i) => billHTML(b, site) + (withX ? explainHTML(b, xs[i], site, basisText(b, site)) : '')
+    // 4.6.1: the earlier bills, to name the one-time charges in each unit's arrears
+    const all = withX || withLedger ? null : await F.getDocs(F.collection(db, 'bills')).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []);
+    html = bills.map((b, i) => billHTML(b, site, xs[i] || null, all) + (withX ? explainHTML(b, xs[i], site, basisText(b, site)) : '')
       + (withLedger ? ledgerHTML(b, xs[i], site, { fold: Boolean(b.quietRevision) }) : '')).join('');
     explainToggle(withX, true);
     ledgerToggle(withLedger, true);
@@ -180,7 +182,11 @@ function basisText(b, site) {
   return b.method === 'mmc' ? (site.chargesBasisMmc || DEFAULT_SITE.chargesBasisMmc) : site.chargesBasis;
 }
 
-function billHTML(b, site) {
+function billHTML(b0, site, x = null, allBills = null) {
+  // 4.6.1: lines read under their proper head (e.g. the Deemed Conveyance Legal Fees), and the one-time charges of
+  // earlier bills named under the arrears, paid or still in them.
+  const b = readBill(b0);
+  const oneTime = oneTimeCharges(b, x?.bills || allBills || [], x?.entries || null);
   const amounts = Object.fromEntries((b.lines || []).map((l) => [l.code, l.amount]));
   const details = Object.fromEntries((b.lines || []).filter((l) => l.detail).map((l) => [l.code, l.detail]));
   // Older bills may carry heads from before the bill format changed; show them under their own label.
@@ -195,7 +201,8 @@ function billHTML(b, site) {
     } else if (amounts[code]) {
       val = money(amounts[code]);
     }
-    return `<tr><td>${i + 1}.</td><td>${label}${details[code] ? `<span class="sub">${esc(details[code])}</span>` : ''}</td><td class="fill">${val}</td></tr>`;
+    const sub = code === 'arrears' && oneTime.length ? oneTime.map((c) => `<span class="sub">${esc(oneTimeNote(c))}</span>`).join('') : '';
+    return `<tr><td>${i + 1}.</td><td>${label}${details[code] ? `<span class="sub">${esc(details[code])}</span>` : ''}${sub}</td><td class="fill">${val}</td></tr>`;
   }).join('');
 
   const total = b.total;

@@ -4,7 +4,7 @@
 import {
   computeBill, billNumber, billId, monthBounds, financialYear, receiptNumber, round, monthLabel, todayIST, LABEL, addMonths,
   categoryIdFor, liftGroupFor, liftsOf, liftExpenseEndMonth, buildContext, prepareExtras, extrasForUnit, maskedDues,
-  fyBounds, longDate, PARTICULARS
+  fyBounds, longDate, PARTICULARS, ledgerText
 } from './billing-core.js';
 import { DEFAULT_BILLING, DEFAULT_SITE, OCTOBER_2026_BILL, OPENING_DATE, PROFILE } from './defaults.js';
 import { auditIn, auditNow, diffFields } from './audit.js';
@@ -128,7 +128,8 @@ export async function generateBill(fb, unitId, opts) {
       detail: `${monthLabel(monthKey)}: arrears ₹${calc.arrears}, this month ₹${calc.current}, total ₹${calc.total}${source !== 'admin' ? ` (${source})` : ''}` });
     tx.set(billRef, bill);
     tx.set(F.doc(F.collection(db, 'units', unitId, 'ledger')), {
-      date: billDate, particulars: `Bill ${bill.billNo} for ${monthLabel(monthKey)}`, receipt: '',
+      // 4.6.1: a one-time charge on the bill (e.g. the Deemed Conveyance Legal Fees) is named in the ledger
+      date: billDate, particulars: ledgerText({ kind: 'bill', particulars: `Bill ${bill.billNo} for ${monthLabel(monthKey)}` }, bill), receipt: '',
       debit: calc.current, credit: 0, kind: 'bill', ref: billRef.id,
       createdAt: F.serverTimestamp(), createdBy: bill.createdBy
     });

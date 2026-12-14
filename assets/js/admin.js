@@ -37,6 +37,7 @@ import {
   PARTICULARS, buildContext, mmcRates, computeBill, prepareExtras, extrasForUnit, constructionCostOf,
   financialYear, fyBounds, fyList, longDate,
   todayIST, monthOf, monthBounds, addDays, monthLabel, ddmmyyyy, round
+  , ledgerText, readBill
 } from './billing-core.js';
 import { uploadNoticeFile, deleteNoticeFile, checkNoticeFile, noticeFileBlob, NOTICE_FILES_MAX } from './noticefiles.js';
 import { BRANDS, DEFAULT_BRAND, applyBrand, applySiteLook } from './sitelook.js';
@@ -1772,7 +1773,7 @@ async function openUnit(id) {
   let bal = 0;
   $('#unit-ledger').innerHTML = entries.map((e) => {
     bal += (e.debit || 0) - (e.credit || 0);
-    return `<tr><td>${ddmmyyyy(e.date)}</td><td>${esc(e.particulars)}</td><td>${esc(e.receipt || '')}</td>
+    return `<tr><td>${ddmmyyyy(e.date)}</td><td>${esc(ledgerText(e))}</td><td>${esc(e.receipt || '')}</td>
       <td class="num">${e.debit ? fmt(e.debit) : ''}</td><td class="num">${e.credit ? fmt(e.credit) : ''}</td><td class="num">${amt(bal)}</td></tr>`;
   }).join('') || '<tr><td colspan="6" class="empty">No entries.</td></tr>';
   // A unit added by mistake can be removed only while it has no bills, payments or entries.
@@ -5228,7 +5229,7 @@ function renderUfLedger() {
     bal += (e.debit || 0) - (e.credit || 0);
     const tag = e.source === 'tally' ? ' <span class="pill past">Tally</span>' : e.source === 'difference' ? ' <span class="pill warn">Check</span>'
       : e.source === 'archive' ? ' <span class="pill past">Old receipt</span>' : e.source === 'audit' ? ' <span class="pill past">Audit</span>' : '';
-    return `<tr${e.kind === 'memo' ? ' class="muted"' : ''}><td>${dd(e.date)}</td><td>${esc(e.particulars)}${tag}</td><td>${esc(e.receipt || '')}</td><td class="num">${e.debit ? fmt(e.debit) : ''}</td><td class="num">${e.credit ? fmt(e.credit) : ''}</td><td class="num">${amt(bal)}</td></tr>`;
+    return `<tr${e.kind === 'memo' ? ' class="muted"' : ''}><td>${dd(e.date)}</td><td>${esc(ledgerText(e))}${tag}</td><td>${esc(e.receipt || '')}</td><td class="num">${e.debit ? fmt(e.debit) : ''}</td><td class="num">${e.credit ? fmt(e.credit) : ''}</td><td class="num">${amt(bal)}</td></tr>`;
   };
   const oldNote = ufOld.length || auditCache.length ? `<tr class="fy-line"><td colspan="6" class="muted">2011-12 to 2017-18: receipts from the past committee’s sheets (marked Old receipt) and, at each 31 March, a balancing figure to the audited balance (marked Audit).</td></tr>` : '';
   const note = oldNote + (ufHistory ? `<tr class="fy-line"><td colspan="6" class="muted">Entries up to ${dd(ufHistory.takeoverDate)} are from the Society’s Tally ledger (${esc(ufHistory.period || '')}); later entries are from these accounts.${(ufHistory.after || []).length ? ` Tally also has ${ufHistory.after.length} entr${ufHistory.after.length > 1 ? 'ies' : 'y'} after that date, not carried over: ${esc(ufHistory.after.map((e) => `${dd(e.date)} ${e.particulars} ₹ ${fmt(e.debit || e.credit)}`).join('; '))}.` : ''}</td></tr>` : '');
@@ -6086,7 +6087,7 @@ function renderReport() {
 
   if (rpKind === 'heads') {
     const sums = {};
-    for (const b of bills) for (const l of b.lines || []) sums[l.code] = (sums[l.code] || 0) + l.amount;
+    for (const b of bills) for (const l of readBill(b).lines || []) sums[l.code] = (sums[l.code] || 0) + l.amount;
     const heads = PARTICULARS.filter(([c]) => sums[c]);
     // Tally years: group the journal debits by their Tally ledger name.
     for (const e of rpData.tally.filter((x) => x.vchType === 'Journal' && x.debit)) {

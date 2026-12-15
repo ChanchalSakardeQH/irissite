@@ -48,6 +48,8 @@ export const ACTIONS = {
   'lift.add': ['Lift expense added', 'units'],
   'expense.cashbook': ['Cash book page recorded', 'settings'],
   'settings.costGroups': ['Costs compared with maintenance changed', 'settings'],
+  'settings.liftAccount': ['Lift account words changed', 'settings'],
+  'expense.liftTag': ['Expense tagged for a lift', 'settings'],
   'settings.billApprovers': ['Who approves the bills changed', 'settings'],
   'billrun.draft': ['Draft bills made for review', 'bills'],
   'billrun.approve': ['Draft bills approved', 'bills'],

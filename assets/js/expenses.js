@@ -19,9 +19,10 @@ import { MODES, VOUCHERS, voucherState } from './expregister.js';
 import { initCashbook, renderRegister, renderVouchers, editEntry, fillHeads, registerDirty, loadRegister, prefillDefaults, printPane } from './cashbook.js';
 import { initCostReport, renderCostReport } from './costreport.js';
 import { initSelfCheques, renderSelfCheques } from './selfcheques.js';
+import { initLiftAccount, renderLiftAccount, KINDS as LIFT_TYPES } from './liftaccount.js';
 
 export const EXPENSE_HEADS = [
-  'Housekeeping and cleaning', 'Security', 'Electricity', 'Water and tanker', 'Lift maintenance and repair',
+  'Housekeeping and cleaning', 'Security', 'Electricity', 'Water and tanker', 'Lift maintenance and repair', 'Lift electricity (MSEB)',
   'Plumbing', 'Electrical repairs', 'Civil repairs and painting', 'Garden', 'Pest control', 'Generator and diesel',
   'Office, stationery and printing', 'Postage and courier', 'Bank charges', 'Professional and audit fees',
   'Festival and events', 'Staff welfare', 'Emergency services', 'Other'
@@ -192,6 +193,7 @@ export function initExpenses(c) {
     reloadList: () => loadList().then(() => { if (!$('.exp-pane[data-pane=list]').hidden) renderList(); }) });
   initCostReport({ ...ctx, can, uid: myUid, loadRegister, printPane });   // 4.3.0
   initSelfCheques({ ...ctx, can, uid: myUid, loadRegister, printPane });   // 4.4.0
+  initLiftAccount({ ...ctx, can, uid: myUid, loadRegister, printPane });   // 4.8.0
 }
 
 function showPane(id) {
@@ -204,6 +206,7 @@ function showPane(id) {
   if (id === 'register') renderRegister().catch((err) => { $('#reg-body').textContent = ctx.errorText(err); });
   if (id === 'costs') renderCostReport(true);
   if (id === 'selfchq') renderSelfCheques(true);
+  if (id === 'liftacct') renderLiftAccount(true);
   if (id === 'vouchers') renderVouchers().catch((err) => { $('#vc-body').textContent = ctx.errorText(err); });
   if (id === 'cashbook') { fillHeads(EXPENSE_HEADS); loadRegister().then(prefillDefaults).catch(() => {}); }
   if (id === 'setup' && filesCfg?.scriptUrl && !$('#exp-setup').scriptUrl.value) $('#exp-setup').scriptUrl.value = filesCfg.scriptUrl;
@@ -237,6 +240,7 @@ export async function loadExpenses() {
   $('.exp-tabs [data-pane=vouchers]').hidden = !seesAll();
   $('.exp-tabs [data-pane=costs]').hidden = !seesAll();
   $('.exp-tabs [data-pane=selfchq]').hidden = !seesAll();
+  $('.exp-tabs [data-pane=liftacct]').hidden = !seesAll();
   $('.exp-tabs [data-pane=cashbook]').hidden = !can('committee');
   registerDirty();
   $('#exp-not-connected').hidden = Boolean(filesCfg?.scriptUrl);
@@ -309,6 +313,11 @@ function paidByChanged() {
 function wireForm() {
   const f = $('#exp-form');
   f.category.innerHTML = EXPENSE_HEADS.map((h) => `<option>${esc(h)}</option>`).join('');
+  // 4.8.0: a lift head asks which lift (and the type), so the Lift account finds it
+  f.liftTag.innerHTML = `<option value="">Choose the lift</option>${Object.entries(LIFT_GROUPS).map(([g, n]) => `<option value="${esc(g)}">${esc(n)}</option>`).join('')}${Object.keys(LIFT_GROUPS).length > 1 ? `<option value="${esc(LIFT_ALL)}">${esc(liftLabel(LIFT_ALL))} (shared)</option>` : ''}`;
+  f.liftKind.innerHTML = LIFT_TYPES.map((k) => `<option>${esc(k)}</option>`).join('');
+  f.category.addEventListener('change', liftHead);
+  $$('#exp-form [name=itemsMode]').forEach((x) => x.addEventListener('change', liftHead));
   f.payMode.innerHTML = Object.entries(PAY_MODES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   f.date.value = todayIST();
   $$('input[name=paidBy]', f).forEach((r) => r.addEventListener('change', paidByChanged));
@@ -338,6 +347,11 @@ function wireForm() {
       payee: String(fd.get('payee')).trim().replace(/\s+/g, ' ').slice(0, 120), billNo: String(fd.get('billNo')).trim().slice(0, 40),
       description: String(fd.get('description')).trim().slice(0, 500), paidBy: String(fd.get('paidBy'))
     };
+    // 4.8.0: an expense for a lift (its MSEB bill, AMC, repair) is tagged with the lift, for the Lift account
+    if (!$('#exp-lift-wrap').hidden) {
+      if (!fd.get('liftTag')) return ctx.setMsg(f, 'Choose which lift this expense is for.');
+      rec.liftTag = { lift: String(fd.get('liftTag')), kind: String(fd.get('liftKind') || 'Other') };
+    }
     const many = multi() && !editing;
     let items = [];
     if (many) {
@@ -409,6 +423,13 @@ function wireForm() {
   });
 }
 
+/** Shows the lift fields for a lift head (one expense); electricity for the lift's MSEB bill. */
+function liftHead() {
+  const f = $('#exp-form'), lift = /\blift/i.test(f.category.value) && !multi() && Object.keys(LIFT_GROUPS).length > 0;
+  $('#exp-lift-wrap').hidden = !lift; $('#exp-liftkind-wrap').hidden = !lift;
+  if (lift && /electric|mseb/i.test(f.category.value)) f.liftKind.value = 'Electricity';
+  else if (lift && f.liftKind.value === 'Electricity') f.liftKind.value = 'Repair';
+}
 function resetForm() {
   const f = $('#exp-form');
   f.reset(); f.date.value = todayIST(); picked = []; editing = null;
@@ -416,7 +437,7 @@ function resetForm() {
   $('#exp-cancel-edit').hidden = true;
   $('#exp-item-rows').innerHTML = '';
   $('#exp-mode-row').hidden = false;
-  paidByChanged(); modeChanged(); renderPicked();
+  paidByChanged(); modeChanged(); renderPicked(); liftHead();
 }
 
 function startEdit(e) {
@@ -428,6 +449,7 @@ function startEdit(e) {
   $('input[name=itemsMode][value=one]', f).checked = true; modeChanged();
   $('#exp-mode-row').hidden = true;
   f.date.value = e.date; f.amount.value = e.amount; f.category.value = e.category; f.payee.value = e.payee || '';
+  liftHead(); if (e.liftTag?.lift && e.liftTag.lift !== 'none') { f.liftTag.value = e.liftTag.lift; f.liftKind.value = e.liftTag.kind || 'Other'; }
   f.billNo.value = e.billNo || ''; f.description.value = e.description || '';
   $(`input[name=paidBy][value=${e.paidBy}]`, f).checked = true;
   paidByChanged();

@@ -16,7 +16,7 @@ const amt = (n) => (n ? rs.format(Math.round(n)) : '');
 export const DEFAULT_GROUPS = [
   { name: 'Society electricity (MSEDCL)', words: 'MSEDCL, MSEB, electricity bill, light bill', share: 'all' },
   { name: 'Genset AMC (Auto Power Gen)', words: 'AUTO POWER, genset AMC, generator-set, generator set, DG set', share: 'all' },
-  { name: 'C wing lift AMC (Anusaya Elevator)', words: 'ANUSAYA, elevator, lift maintenance, lift AMC', share: 'C' },
+  { name: 'C wing lift (AMC, MSEB bills, repairs)', words: 'ANUSAYA, elevator, lift maintenance, lift AMC', share: 'C' },
   { name: 'Security (KT Security Services)', words: 'KT SECURITY, security', share: 'all' },
   { name: 'Housekeeping and cleaning', words: 'housekeeping, house keeping, cleaning, sweeper', share: 'all' }
 ];
@@ -24,6 +24,9 @@ export const DEFAULT_GROUPS = [
 const wordsOf = (g) => String(g.words || '').split(/[,;\n]+/).map((w) => w.trim().toLowerCase()).filter(Boolean);
 /** Which group an expense belongs to (the first whose words appear in its paid to, head or what for), or -1. */
 export function groupOf(e, groups) {
+  // 4.8.0: an expense tagged for a lift counts in the cost shared by that lift's wing (e.g. the C wing lift's MSEB bill)
+  const lift = e.liftTag?.lift;
+  if (lift && lift !== 'none') { const k = groups.findIndex((g) => g.share && g.share !== 'all' && String(g.share).toUpperCase() === String(lift).toUpperCase()); if (k >= 0) return k; }
   const text = `${e.payee || ''} ${e.category || ''} ${e.description || ''}`.toLowerCase();
   return groups.findIndex((g) => wordsOf(g).some((w) => text.includes(w)));
 }

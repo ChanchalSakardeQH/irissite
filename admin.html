@@ -583,6 +583,7 @@
       <h1>Lift expenses</h1>
       <p class="muted">Record each lift expense other than the yearly lift charge (AMC invoice, repair, wear and tear, parts, licence). It is divided equally among the units served by that lift and added to their bills as “Lift AMC / Repairs (shared)”, in one month or spread over several months. Each bill lists the expense it includes.</p>
       <p class="callout" id="lift-served"></p>
+      <p class="muted small-note">The full account of each lift (the lift charge billed, its MSEB bills, AMC and repairs, year by year) is under <a href="#expenses">Expenses → Lift account</a>. Record the lift’s MSEB bills as expenses under the head “Lift electricity (MSEB)”.</p>
       <form id="lift-form" class="form entry-form" data-perm="liftExpenses" novalidate>
         <label>Date of expense<input type="date" name="date" required></label>
         <label>Lift<select name="lift" data-lift-select="contract"></select></label>
@@ -1591,6 +1592,7 @@
         <button type="button" role="tab" data-pane="vouchers" aria-selected="false">Vouchers to collect</button>
         <button type="button" role="tab" data-pane="costs" aria-selected="false">Maintenance vs expenses</button>
         <button type="button" role="tab" data-pane="selfchq" aria-selected="false">Self cheques</button>
+        <button type="button" role="tab" data-pane="liftacct" aria-selected="false">Lift account</button>
         <button type="button" role="tab" data-pane="setup" aria-selected="false">Set-up</button>
       </div>
 
@@ -1604,6 +1606,8 @@
           <label class="exp-single">Date spent<input type="date" name="date" required></label>
           <label class="exp-single">Amount (₹)<input type="number" name="amount" min="1" step="0.01" inputmode="decimal" required></label>
           <label class="exp-single">Head<select name="category"></select></label>
+          <label class="exp-single" id="exp-lift-wrap" hidden>For which lift<select name="liftTag"></select></label>
+          <label class="exp-single" id="exp-liftkind-wrap" hidden>Lift expense type<select name="liftKind"></select></label>
           <label id="exp-payee-label">Paid to<input type="text" name="payee" maxlength="120" placeholder="Shop, vendor or person"></label>
           <label>Bill / invoice no.<input type="text" name="billNo" maxlength="40" placeholder="If any"></label>
           <label class="wide-all exp-single">What for<textarea name="description" rows="2" maxlength="500" placeholder="e.g. Emergency plumber for Yucca overhead tank leak"></textarea></label>
@@ -1754,6 +1758,34 @@
           <button class="btn btn-small" type="button" id="sc-csv">Export CSV</button>
         </form>
         <div id="sc-body" class="exp-register"></div>
+      </div>
+
+      <!-- 4.8.0: each lift's account: what its units were billed against all spent on it -->
+      <div class="exp-pane" data-pane="liftacct" hidden>
+        <h2>Lift account</h2>
+        <p class="print-only" id="la-print-head"></p>
+        <p class="muted">For each lift: what its units were billed for it (the fixed yearly lift charge, and the lift repairs and AMC shared out in the bills) against everything spent on it: its electricity (MSEB bills of the lift meter), the AMC, repairs, parts, licence and inspection. Spent = the approved expenses for that lift (tagged, or picked out by the lift’s words below), and the lift expenses recorded only in the Lift register. Every entry is listed underneath.</p>
+        <form class="filter-row" onsubmit="return false">
+          <label>Lift<select id="la-lift"></select></label>
+          <label>Financial year<select id="la-fy"><option value="">All years</option></select></label>
+          <button class="btn btn-small" type="button" id="la-print">Print / save PDF</button>
+          <button class="btn btn-small" type="button" id="la-csv">Export CSV</button>
+        </form>
+        <div id="la-body" class="exp-register"></div>
+        <h3 class="mt">What was spent</h3>
+        <div id="la-entries"></div>
+        <details class="callout mt" id="la-unknown-wrap" hidden><summary>Lift expenses whose lift is not known (<span id="la-unknown-count"></span>): tag each one</summary>
+          <p class="muted small-note">These expenses speak of a lift but not which. They are not counted in any lift until tagged.</p>
+          <div id="la-unknown"></div>
+        </details>
+        <details class="callout mt" id="la-words-box"><summary>How the lift’s expenses are found</summary>
+          <form id="la-words-form" class="form" novalidate>
+            <p class="muted small-note">An expense counts for a lift when it is <strong>tagged</strong> for it (when it is added, or with “Tag” here), or else when one of the lift’s words below appears in its paid to, head or what for (e.g. the AMC company’s name, or the consumer number of the lift’s MSEB meter). The type (electricity, AMC, repair…) is taken from the tag, or from its words. Set by the Chairman, Treasurer or Website administrator.</p>
+            <div id="la-words" class="form-grid"></div>
+            <p class="form-msg" role="alert"></p>
+            <div class="form-actions"><button class="btn btn-small" type="submit">Save the words</button></div>
+          </form>
+        </details>
       </div>
 
       <div class="exp-pane" data-pane="list" hidden>
@@ -2160,7 +2192,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.7.0</p>
+    <p class="muted mt" id="version-note">Software version 4.8.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>
@@ -2187,6 +2219,17 @@
       <h3>Cash spent after it</h3>
       <div id="sc-cash"></div>
       <div class="form-actions"><button class="btn" type="button" id="sc-close">Close</button></div>
+    </dialog>
+
+    <dialog id="la-tag-dialog" aria-labelledby="la-tag-title">
+      <form id="la-tag-form" class="form" novalidate>
+        <h2 id="la-tag-title">Which lift was this for?</h2>
+        <p class="muted" id="la-tag-what"></p>
+        <label>Lift<select name="lift"></select></label>
+        <label>Type<select name="kind"></select></label>
+        <p class="form-msg" role="alert"></p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button><button class="btn" type="button" id="la-tag-cancel">Cancel</button></div>
+      </form>
     </dialog>
 
     <dialog id="apv-dialog" aria-labelledby="apv-title">

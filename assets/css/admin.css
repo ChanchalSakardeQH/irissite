@@ -538,6 +538,7 @@ body.admin .site-nav .who[hidden] { display: none; }
   body.printing-exp[data-print-pane=register] .exp-pane:not([data-pane=register]),
   body.printing-exp[data-print-pane=vouchers] .exp-pane:not([data-pane=vouchers]),
   body.printing-exp[data-print-pane=costs] .exp-pane:not([data-pane=costs]), body.printing-exp #cost-groups-box,
+  body.printing-exp[data-print-pane=liftacct] .exp-pane:not([data-pane=liftacct]), body.printing-exp #la-words-box, body.printing-exp #la-unknown-wrap, body.printing-exp [data-la-tag],
   body.printing-exp[data-print-pane=selfchq] .exp-pane:not([data-pane=selfchq]), body.printing-exp [data-pane=selfchq] .filter-row, body.printing-exp [data-sc-open],
   body.printing-exp [data-reg-open] { display: none !important; }
   body.printing-exp .exp-pane { display: block !important; }

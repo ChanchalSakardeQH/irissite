@@ -48,6 +48,8 @@ export const HELP = {
   '#sc-csv': ['Export CSV', 'Downloads the self cheques shown, with their purpose, status, details and who tagged them, as a spreadsheet file.'],
   '#sc-save': ['Save', 'Saves the purpose, who took the cash, the status and the details of this withdrawal. Every change is kept in its history and in the activity log.'],
   '#sc-note-add': ['Add a detail', 'Adds a dated line to this withdrawal’s history (what you learnt, from whom). Details cannot be changed or deleted afterwards.'],
+  '#lm-list': ['List the months', 'Lists every bill month from the first to the last chosen, showing the months already recorded, to type each MSEB bill of the lift (or paste them from Excel).'],
+  '#lm-save': ['Save the bills', 'Records each bill typed as an expense under “Lift electricity (MSEB)”, tagged for the lift; a payment to MSEDCL already in the expenses with the same amount within 20 days is tagged instead. Asks for a reason; in the activity log.'],
   '#la-print': ['Print / save PDF', 'Prints the lift account shown (the lift, and all years or one year month by month) with every entry spent, to show the members.'],
   '#la-csv': ['Export CSV', 'Downloads the lift account and its entries as a spreadsheet file.'],
   '#la-words-form button[type=submit]': ['Save the words', 'Saves the words that pick each lift’s expenses out of the register when they are not tagged (e.g. the AMC company, or the consumer number of the lift’s MSEB meter). Chairman, Treasurer or Website administrator.'],

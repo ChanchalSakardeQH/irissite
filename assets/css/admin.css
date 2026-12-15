@@ -538,7 +538,7 @@ body.admin .site-nav .who[hidden] { display: none; }
   body.printing-exp[data-print-pane=register] .exp-pane:not([data-pane=register]),
   body.printing-exp[data-print-pane=vouchers] .exp-pane:not([data-pane=vouchers]),
   body.printing-exp[data-print-pane=costs] .exp-pane:not([data-pane=costs]), body.printing-exp #cost-groups-box,
-  body.printing-exp[data-print-pane=liftacct] .exp-pane:not([data-pane=liftacct]), body.printing-exp #la-words-box, body.printing-exp #la-unknown-wrap, body.printing-exp [data-la-tag],
+  body.printing-exp[data-print-pane=liftacct] .exp-pane:not([data-pane=liftacct]), body.printing-exp #la-words-box, body.printing-exp #lm-box, body.printing-exp #la-unknown-wrap, body.printing-exp [data-la-tag],
   body.printing-exp[data-print-pane=selfchq] .exp-pane:not([data-pane=selfchq]), body.printing-exp [data-pane=selfchq] .filter-row, body.printing-exp [data-sc-open],
   body.printing-exp [data-reg-open] { display: none !important; }
   body.printing-exp .exp-pane { display: block !important; }
@@ -621,3 +621,8 @@ tr.br-diff td { background: color-mix(in srgb, var(--warn, #c98a00) 10%, transpa
   body.printing-br .no-print, body.printing-br #admin-nav, body.printing-br header { display: none !important; }
   body.printing-br .br-table { font-size: 8.5pt; }
 }
+
+/* 4.8.1: lift MSEB bills grid */
+.lm-grid tr.lm-done td { color: var(--muted, #666); }
+.lm-grid input[type=text] { max-width: 8rem; }
+.la-short { padding: .5rem .75rem; border-left: 4px solid var(--danger, #a52a2a); background: color-mix(in srgb, var(--danger, #a52a2a) 7%, transparent); }

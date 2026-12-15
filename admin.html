@@ -1778,6 +1778,30 @@
           <p class="muted small-note">These expenses speak of a lift but not which. They are not counted in any lift until tagged.</p>
           <div id="la-unknown"></div>
         </details>
+        <!-- 4.8.1: a lift's MSEB bills entered month by month (e.g. from April 2018, after the last audited year) -->
+        <details class="callout mt" id="lm-box"><summary>Enter the lift’s MSEB bills, month by month</summary>
+          <form id="lm-form" class="form" novalidate>
+            <p class="muted small-note">For the lift chosen above: one line per month. Type the bill amounts (or paste them from Excel), then save. Each bill is recorded as an expense under “Lift electricity (MSEB)”, tagged for this lift. A payment already in the expenses (e.g. from the bank book or Tally) with the same amount, paid to MSEDCL, within 20 days, is <strong>tagged</strong> instead of being added again. Months already recorded are shown and left as they are.</p>
+            <div class="form-grid">
+              <label>Consumer no. of the lift meter<input type="text" name="consumer" maxlength="20" inputmode="numeric"></label>
+              <label>From month<input type="month" name="from"></label>
+              <label>To month<input type="month" name="to"></label>
+              <label>Bill copies<select name="vouchers"><option value="physical">With the Society (paper)</option><option value="none">No copy</option></select></label>
+            </div>
+            <div class="form-actions"><button class="btn" type="button" id="lm-list">List the months</button></div>
+            <div id="lm-grid-wrap" hidden>
+              <details class="small-note"><summary>Paste from Excel</summary>
+                <p class="muted">Columns in this order: month (Apr-2018, 04/2018 or 2018-04), bill amount, paid on (date, optional), reference (optional), units (kWh, optional). Copy the cells in Excel and paste here.</p>
+                <textarea id="lm-paste" rows="4"></textarea>
+                <div class="form-actions"><button class="btn btn-small" type="button" id="lm-paste-go">Fill the months</button></div>
+              </details>
+              <div class="table-scroll"><table class="reg-table lm-grid"><thead><tr><th>Bill month</th><th>Already</th><th class="num">Bill amount (₹)</th><th class="num">Units (kWh)</th><th>Paid on</th><th>Paid by</th><th>Cheque / UTR</th></tr></thead><tbody id="lm-rows"></tbody>
+                <tfoot><tr><th colspan="2">Total to save</th><th class="num" id="lm-total"></th><th colspan="4"></th></tr></tfoot></table></div>
+              <p class="form-msg" role="alert"></p>
+              <div class="form-actions"><button class="btn btn-primary" type="submit" id="lm-save">Save the bills</button></div>
+            </div>
+          </form>
+        </details>
         <details class="callout mt" id="la-words-box"><summary>How the lift’s expenses are found</summary>
           <form id="la-words-form" class="form" novalidate>
             <p class="muted small-note">An expense counts for a lift when it is <strong>tagged</strong> for it (when it is added, or with “Tag” here), or else when one of the lift’s words below appears in its paid to, head or what for (e.g. the AMC company’s name, or the consumer number of the lift’s MSEB meter). The type (electricity, AMC, repair…) is taken from the tag, or from its words. Set by the Chairman, Treasurer or Website administrator.</p>
@@ -2192,7 +2216,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.8.0</p>
+    <p class="muted mt" id="version-note">Software version 4.8.1</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

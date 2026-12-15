@@ -48,11 +48,30 @@ const EYE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
 const eyeBtn = () => `<button type="button" class="eye" data-reveal title="${state.revealed ? 'Hide amounts' : 'Show amounts (members only)'}" aria-label="${state.revealed ? 'Hide amounts' : 'Show amounts'}">${EYE}</button>`;
 
 /** Accepts the masked public format, older documents with amounts, or the fallback file, and returns masked rows. */
+// 4.7.0: owner names only where this viewer may see them: everyone when the committee shows them publicly; else a
+// signed-in member their own unit's name, and the committee and staff every name (read from the units).
+let names = null;
+const nameOf = (u) => names?.get(u.id) || '';
+const showNames = () => Boolean(names && names.size);
 function toMasked(d) {
-  const units = d.units.map((u) => (u.ownerMask !== undefined || u.owner === undefined ? u : {
-    ...u, ownerMask: u.owner == null ? null : maskAmount(u.owner), cr: Number(u.owner) < 0, bpmMask: u.bpm ? maskAmount(u.bpm) : null
-  }));
+  const pub = d.namesPublic === true;
+  names = pub ? new Map(d.units.filter((u) => u.name).map((u) => [u.id, u.name])) : null;
+  const units = d.units.map(({ name, ...u0 }) => {
+    const u = pub ? { ...u0, name } : u0;
+    return u.ownerMask !== undefined || u.owner === undefined ? u : {
+      ...u, ownerMask: u.owner == null ? null : maskAmount(u.owner), cr: Number(u.owner) < 0, bpmMask: u.bpm ? maskAmount(u.bpm) : null
+    };
+  });
   return { ...d, units };
+}
+/** After signing in: the names this person may see (own unit; all units for the committee and staff). */
+async function loadNames(fb, data) {
+  const add = (id, n) => { if (n) (names ??= new Map()).set(id, n); };
+  if (data?.ownOnly) { data.units.forEach((u) => add(u.id, u.name)); return; }
+  try {
+    const snap = await fb.F.getDocs(fb.F.collection(fb.db, 'units'));
+    snap.docs.forEach((d) => add(d.id, d.data().name));
+  } catch { /* a member allowed to see all units' amounts, but not the names */ }
 }
 
 function renderFilter(data) {
@@ -99,7 +118,10 @@ function summaryHTML(count, t) {
 function renderDues() {
   const data = masked;
   const q = normalise(state.q.trim());
-  const match = (u) => !q || normalise(u.name).includes(q) || normalise(u.unit).includes(q);
+  const match = (u) => !q || normalise(nameOf(u)).includes(q) || normalise(u.unit).includes(q);
+  const withNames = showNames();
+  const search = $('#dues-search');
+  if (search) { search.dataset.hint ??= search.placeholder; search.placeholder = withNames ? search.dataset.hint : search.dataset.hint.replace(/name or /i, ''); }
   const blocks = data.blocks.filter((b) => state.block === 'all' || b.id === state.block);
   const shown = [];
   let html = '';
@@ -114,21 +136,21 @@ function renderDues() {
         <div class="table-scroll">
           <table>
             <thead><tr>
-              <th scope="col">Unit</th><th scope="col">Member / owner</th><th scope="col">Premises</th>
+              <th scope="col">Unit</th>${withNames ? '<th scope="col">Member / owner</th>' : ''}<th scope="col">Premises</th>
               <th scope="col" class="num">Member outstanding (₹) ${eyeBtn()}</th><th scope="col" class="num">BPM (₹)</th>
             </tr></thead>
             <tbody>
               ${rows.map((u) => `
                 <tr>
                   <td class="unit">${esc(u.unit)}</td>
-                  <td>${u.name ? esc(u.name) : '<span class="muted">Name not on statement</span>'}${u.verify ? '<span class="flag">Under verification</span>' : ''}</td>
-                  <td class="type">${esc(u.type)}</td>
+                  ${withNames ? `<td>${nameOf(u) ? esc(nameOf(u)) : '<span class="muted">—</span>'}${u.verify ? '<span class="flag">Under verification</span>' : ''}</td>` : ''}
+                  <td class="type">${esc(u.type)}${!withNames && u.verify ? '<span class="flag">Under verification</span>' : ''}</td>
                   <td class="num">${ownerHTML(u)}</td>
                   <td class="num">${bpmHTML(u)}</td>
                 </tr>`).join('')}
             </tbody>
             <tfoot><tr>
-              <td colspan="3">Total, ${esc(b.name)}</td>
+              <td colspan="${withNames ? 3 : 2}">Total, ${esc(b.name)}</td>
               <td class="num${t.masked ? ' masked' : ''}">${t.due}</td>
               <td class="num${t.masked ? ' masked' : ''}">${t.bpm}</td>
             </tr></tfoot>
@@ -165,7 +187,7 @@ async function ownUnitOnly(fb, user) {
   const u = await F.getDoc(F.doc(db, 'units', prof.unit)).catch(() => null);
   if (!u?.exists()) return null;
   const d = u.data(), row = masked?.units.find((x) => x.id === prof.unit);
-  return { ownOnly: true, units: [{ id: prof.unit, unit: d.unit || row?.unit || prof.unit, owner: d.balance ?? null, bpm: d.bpm ?? null }] };
+  return { ownOnly: true, units: [{ id: prof.unit, unit: d.unit || row?.unit || prof.unit, name: d.name || '', owner: d.balance ?? null, bpm: d.bpm ?? null }] };
 }
 
 let watching = false;
@@ -177,10 +199,11 @@ function watchForLogin() {
     if (!u || !sessionStorage.getItem('revealAfterLogin')) return;
     fb.F.getDoc(fb.F.doc(fb.db, 'private', 'dues')).then((snap) => (snap.exists() ? snap.data() : null))
       .catch(() => ownUnitOnly(fb, u))
-      .then((data) => {
+      .then(async (data) => {
         if (!data) return;   // not approved yet: stay on the member page, which explains the status
         sessionStorage.removeItem('revealAfterLogin');
         full = data; state.revealed = true;
+        await loadNames(fb, data);
         if (masked) { renderDues(); renderHomeBlocks(); }
         if (location.hash === '#member') location.hash = '#dues';
       }).catch(() => {});
@@ -205,6 +228,7 @@ async function toggleAmounts() {
     const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'private', 'dues')).catch(() => null);
     full = snap?.exists() ? snap.data() : await ownUnitOnly(fb, user);
     if (!full) throw new Error('not ready');
+    await loadNames(fb, full);
     state.revealed = true;
     sessionStorage.removeItem('revealAfterLogin');
     renderDues(); renderHomeBlocks();

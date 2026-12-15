@@ -54,25 +54,38 @@ export async function rebuildPublicDues(fb, blocks) {
   const { F, db } = fb;
   const units = await loadUnits(fb);
   const prev = await F.getDoc(F.doc(db, 'public', 'dues'));
+  // 4.7.0: owner names are kept out of both dues documents unless the committee shows them publicly; the committee
+  // and staff see the names from the units themselves.
+  const site = await F.getDoc(F.doc(db, 'public', 'site')).catch(() => null);
+  const namesPublic = site?.exists() ? site.data().show?.duesNames === true : false;
   const full = {
     statement: 'Society maintenance ledger',
     asOn: todayIST(),
     blocks: blocks || (prev.exists() ? prev.data().blocks : []),
-    units: units.map(publicRow)
+    namesPublic,
+    units: units.map((u) => publicRow(u, namesPublic))
   };
   await F.setDoc(F.doc(db, 'private', 'dues'), { ...full, updatedAt: F.serverTimestamp() });
   await F.setDoc(F.doc(db, 'public', 'dues'), { ...maskedDues(full), updatedAt: F.serverTimestamp() });
 }
 
-/** True if public/dues still carries real amounts (written by version 2.6 or earlier). */
+/**
+ * True if public/dues still carries real amounts (written by version 2.6 or earlier), or (4.7.0) owner names while the
+ * committee has not chosen to show them, or no names while it has.
+ */
 export async function publicDuesNeedMasking({ F, db }) {
   const s = await F.getDoc(F.doc(db, 'public', 'dues'));
-  return s.exists() && !s.data().masked;
+  if (!s.exists()) return false;
+  const d = s.data();
+  const site = await F.getDoc(F.doc(db, 'public', 'site')).catch(() => null);
+  const want = site?.exists() ? site.data().show?.duesNames === true : false;
+  const hasNames = (d.units || []).some((u) => u.name);
+  return !d.masked || hasNames !== want && (hasNames || (d.units || []).length > 0 && want);
 }
 
-function publicRow(u) {
+function publicRow(u, names = false) {
   return {
-    id: u.id, unit: u.unit, block: u.block, name: u.name || '', type: u.type,
+    id: u.id, unit: u.unit, block: u.block, ...(names ? { name: u.name || '' } : {}), type: u.type,
     owner: round(u.balance), bpm: u.bpm ?? null, ...(u.unverified ? { verify: true } : {})
   };
 }
@@ -81,7 +94,7 @@ function publicRow(u) {
 function patchPublic(tx, F, privRef, privSnap, unit) {
   if (!privSnap.exists()) return;
   const data = privSnap.data();
-  const units = data.units.map((r) => (r.id === unit.id ? publicRow(unit) : r));
+  const units = data.units.map((r) => (r.id === unit.id ? publicRow(unit, data.namesPublic === true) : r));
   const full = { ...data, units, asOn: todayIST() };
   tx.update(privRef, { units, asOn: full.asOn, updatedAt: F.serverTimestamp() });
   tx.set(F.doc(privRef.firestore, 'public', 'dues'), { ...maskedDues(full), updatedAt: F.serverTimestamp() });

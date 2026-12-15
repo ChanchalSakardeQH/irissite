@@ -618,8 +618,10 @@ export function maskAmount(n) {
  * full = { asOn, blocks, units: [{ id, unit, block, name, type, owner, bpm, verify }] }
  */
 export function maskedDues(full) {
+  // 4.7.0: owner names only when the committee shows them on the public page (Website → Show on the website)
+  const names = full.namesPublic === true;
   const units = (full.units || []).map((u) => ({
-    id: u.id, unit: u.unit, block: u.block, name: u.name || '', type: u.type,
+    id: u.id, unit: u.unit, block: u.block, ...(names && u.name ? { name: u.name } : {}), type: u.type,
     ...(u.verify ? { verify: true } : {}),
     ownerMask: u.owner == null ? null : maskAmount(u.owner), cr: Number(u.owner) < 0,
     bpmMask: u.bpm ? maskAmount(u.bpm) : null
@@ -632,5 +634,5 @@ export function maskedDues(full) {
   });
   const blocks = {};
   for (const b of full.blocks || []) blocks[b.id] = tot((full.units || []).filter((u) => u.block === b.id));
-  return { statement: full.statement || 'Society maintenance ledger', asOn: full.asOn, blocks: full.blocks || [], units, masks: { all: tot(full.units || []), blocks }, masked: true };
+  return { statement: full.statement || 'Society maintenance ledger', asOn: full.asOn, blocks: full.blocks || [], units, masks: { all: tot(full.units || []), blocks }, masked: true, namesPublic: names };
 }

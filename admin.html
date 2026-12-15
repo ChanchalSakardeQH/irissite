@@ -1379,6 +1379,7 @@
         <label class="check"><input type="checkbox" name="committee"> <span><strong>Committee page</strong> (“Managing committee”: names, units and phone numbers of the committee, for everyone who opens the website)</span></label>
         <label class="check"><input type="checkbox" name="auditCommittee"> <span><strong>Managing committee in the audited accounts</strong> (each year’s committee, on the member page of members allowed to see the Society’s accounts)</span></label>
         <label class="check"><input type="checkbox" name="allDuesOption"> <span><strong>“Maintenance amounts of all units”</strong> as something members can apply to see (member page → Society accounts). Members already given it keep it; change that in Members.</span></label>
+        <label class="check"><input type="checkbox" name="duesNames"> <span><strong>Owner names on the public Maintenance dues page</strong> (4.7.0). Off: the page lists the units only, for everyone; a signed-in member sees their own name, and the committee and staff see all names. On: anyone visiting the website sees every owner’s name beside the unit (as before). Changing it rewrites the dues page at once.</span></label>
         <label class="check"><input type="checkbox" name="applications"> <span><strong>Applications on the member page</strong> (the box where a member applies to see the Society’s accounts or all units’ dues, or asks for copies of records). While hidden, members already given access still see it, and applications already sent stay here to decide.</span></label>
         <p class="form-msg" role="alert"></p>
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button></div>
@@ -2159,7 +2160,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.6.1</p>
+    <p class="muted mt" id="version-note">Software version 4.7.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

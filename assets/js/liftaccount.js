@@ -28,6 +28,16 @@ export function defaultWords() {
   return Object.fromEntries(Object.entries(LIFT_GROUPS).map(([g, name]) => [g, own[g] || `${name}, ${name.replace(' ', '-')}`]));
 }
 const wordsList = (s) => String(s || '').split(/[,;\n]+/).map((w) => w.trim().toLowerCase()).filter(Boolean);
+const digits = (s) => String(s || '').replace(/\D+/g, '');
+/** A word found in a text; a consumer number (8+ digits) is found however it is spaced (1602 5040 5755). */
+const has = (text, w) => text.includes(w) || (/^[\d\s-]{8,}$/.test(w) && digits(w).length >= 8 && digits(text).includes(digits(w)));
+/** 4.8.2: the Society's MSEDCL meters: consumer no. → { name, lift }. */
+export const METERS = PROFILE.electricityMeters || {};
+/** The meter an expense names (by its consumer no.), if any. */
+export function meterOf(e) {
+  const d = digits(`${e.payee || ''} ${e.category || ''} ${e.description || ''} ${e.payRef || ''}`);
+  return Object.keys(METERS).find((no) => d.includes(no)) || '';
+}
 
 /** What kind of lift spending an expense is, from its words (when not tagged). */
 export function kindOf(text) {
@@ -47,8 +57,11 @@ export function kindOf(text) {
 export function liftOf(e, words) {
   const tag = e.liftTag?.lift;
   if (tag) return tag === 'none' ? '' : tag;
+  // a bill of one of the Society's meters: that meter's lift, or none (common lights, water pump)
+  const meter = meterOf(e);
+  if (meter) return METERS[meter].lift || '';
   const text = `${e.payee || ''} ${e.category || ''} ${e.description || ''}`.toLowerCase();
-  for (const [g, w] of Object.entries(words)) if (wordsList(w).some((x) => text.includes(x))) return g;
+  for (const [g, w] of Object.entries(words)) if (wordsList(w).some((x) => has(text, x))) return g;
   return /\blifts?\b|elevator/.test(text) ? '?' : '';
 }
 
@@ -223,11 +236,15 @@ export function recordedFor(g, month, register) {
   return register.find((e) => e.status === 'approved' && e.liftTag?.lift === g && e.liftTag?.kind === 'Electricity' && (e.liftTag?.month === month || e.origin === `liftmseb:${g}:${month}`)) || null;
 }
 /** An MSEDCL payment already in the expenses (not tagged), same amount, within 20 days of when it was paid. */
-export function matchOf(row, register, used = new Set()) {
+export function matchOf(row, register, used = new Set(), g = '') {
   const when = row.paidOn || monthEnd(row.month);
-  return register.find((e) => e.status === 'approved' && !e.liftTag && !isContra(e) && !used.has(e.id) && Math.abs(Number(e.amount) - row.amount) < 1
+  const found = register.filter((e) => e.status === 'approved' && !e.liftTag && !isContra(e) && !used.has(e.id) && Math.abs(Number(e.amount) - row.amount) < 1
     && /mseb|msedcl|electric|light bill/i.test(`${e.payee} ${e.category} ${e.description}`)
-    && e.date >= addDays(when, -20) && e.date <= addDays(when, 20)) || null;
+    && e.date >= addDays(when, -20) && e.date <= addDays(when, 20)
+    // 4.8.2: never a bill of another meter (common lights, water pump)
+    && (!meterOf(e) || (METERS[meterOf(e)].lift && METERS[meterOf(e)].lift === g)));
+  // one that names this lift's meter first
+  return found.find((e) => meterOf(e)) || found[0] || null;
 }
 
 /* ---------------- the Expenses page tab ---------------- */
@@ -307,6 +324,7 @@ function renderWords() {
   const ok = ctx.can('committee');
   $('#la-words').innerHTML = Object.entries(LIFT_GROUPS).map(([g, n]) => `<label>${esc(n)}<input type="text" name="w_${esc(g)}" maxlength="300" value="${esc(words[g] || '')}" ${ok ? '' : 'disabled'}></label>`).join('');
   $('#la-words-form button[type=submit]').hidden = !ok;
+  $('#la-meters').innerHTML = Object.keys(METERS).length ? `The Society’s MSEDCL meters: ${Object.entries(METERS).map(([no, m]) => `<strong>${esc(no.replace(/(\d{4})(?=\d)/g, '$1 '))}</strong> ${esc(m.name)}${m.lift ? ` (${esc(liftLabel(m.lift))})` : ''}`).join('; ')}. An expense naming a meter’s consumer number counts for that meter’s lift, or for no lift.` : '';
 }
 async function saveWords(ev) {
   ev.preventDefault();
@@ -354,7 +372,10 @@ async function saveTag(ev) {
 }
 
 /* --- 4.8.1: the lift's MSEB bills, month by month --- */
-function fillConsumer() { $('#lm-form').consumer.value = consumers[$('#la-lift').value] || ''; }
+function fillConsumer() {
+  const g = $('#la-lift').value;
+  $('#lm-form').consumer.value = consumers[g] || Object.keys(METERS).find((no) => METERS[no].lift === g) || '';
+}
 function listMonths() {
   const f = $('#lm-form'), g = $('#la-lift').value;
   if (!f.from.value || !f.to.value || f.from.value > f.to.value) return ctx.setMsg(f, 'Choose the first and the last bill month.');
@@ -406,7 +427,7 @@ async function saveBills(ev) {
   if (bad.length) return ctx.setMsg(f, `A payment date is in the future: ${bad.map((r) => r.month).join(', ')}.`);
   const consumer = f.consumer.value.trim();
   const used = new Set();
-  const plan = rows.map((r) => { const m = matchOf(r, data.register, used); if (m) used.add(m.id); return { ...r, match: m }; });
+  const plan = rows.map((r) => { const m = matchOf(r, data.register, used, g); if (m) used.add(m.id); return { ...r, match: m }; });
   const tagN = plan.filter((p) => p.match).length, newN = plan.length - tagN;
   const why = await askApproval({ title: `Record ${plan.length} MSEB bill${plan.length === 1 ? '' : 's'} of the ${liftLabel(g)}`,
     facts: [['Months', `${plan[0].month} to ${plan[plan.length - 1].month}`], ['Total', `₹ ${rs.format(Math.round(plan.reduce((s, p) => s + p.amount, 0)))}`],

@@ -6,6 +6,7 @@
 import { esc } from './data.js';
 import { fyOf, fyRange, isContra } from './expregister.js';
 import { auditNow } from './audit.js';
+import { METERS, meterOf } from './liftaccount.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -25,7 +26,8 @@ const wordsOf = (g) => String(g.words || '').split(/[,;\n]+/).map((w) => w.trim(
 /** Which group an expense belongs to (the first whose words appear in its paid to, head or what for), or -1. */
 export function groupOf(e, groups) {
   // 4.8.0: an expense tagged for a lift counts in the cost shared by that lift's wing (e.g. the C wing lift's MSEB bill)
-  const lift = e.liftTag?.lift;
+  // 4.8.2: or a bill naming the consumer no. of a lift's MSEDCL meter
+  const lift = e.liftTag?.lift || METERS[meterOf(e)]?.lift;
   if (lift && lift !== 'none') { const k = groups.findIndex((g) => g.share && g.share !== 'all' && String(g.share).toUpperCase() === String(lift).toUpperCase()); if (k >= 0) return k; }
   const text = `${e.payee || ''} ${e.category || ''} ${e.description || ''}`.toLowerCase();
   return groups.findIndex((g) => wordsOf(g).some((w) => text.includes(w)));

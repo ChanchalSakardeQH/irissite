@@ -1,6 +1,6 @@
 // Committee accounts: dashboard, monthly bills, payments + receipts, unit ledgers, member access, website content, settings.
 import { initFirebase, errorText, inApp, saveBlob, signOutUser, SITE_VERSION, PROJECT_ID, setReadOnly } from './firebase.js';
-import { signInWithGoogle, finishGoogleRedirect, signInWithPassword, showMsg, REFUSED_RE } from './signin.js';
+import { signInWithGoogle, finishGoogleRedirect, showMsg, REFUSED_RE } from './signin.js';
 import { enableTableSort } from './tablesort.js';
 import { loadMyAgreements, loadArchive, buildArchive, accountState, istText as agIst, titleOf as agTitle, unitOf as agUnit, roleOf as agRole, KINDS as AG_KINDS } from './agreementsarchive.js';
 import { setAuditActor, auditIn, auditNow, diffFields, ACTIONS, GROUPS, actionLabel, actionGroup, loadAudit, loadUnitAudit, undoneMap, fixFor, balanceMismatches, auditCsv as trailCsv, ms as auMs } from './audit.js';
@@ -57,6 +57,8 @@ import { initCorrespondence, loadCorrespondence, lettersForUnit, statusText as l
 import { RECORD_FOLDER, TARIFFS, TAX_USES, commercialSigns, uploadUnitScans, backupUnitToDrive, compareWithBackup, restoreMissing } from './unitfiles.js';
 import { getDues, getNotices, fmt, esc, fmtDate, relationLabel, defaultAccess } from './data.js';
 import { initHelp, askApproval } from './help.js';
+// 4.9.0: members who registered with an email and password before sign-in became Google only.
+const OLD_LOGIN_TIP = 'Registered with an email and password, which the Society no longer uses. A Gmail address: they sign in with Google using the same Gmail and keep their access. Any other address: remove access and ask them to register again with a Gmail.';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -163,13 +165,8 @@ async function main() {
   loadStep('(checking who is signed in)');
   if (!fb) { $('#gate').textContent = 'The accounts aren’t available yet. Please contact the committee.'; return; }
 
-  $('#admin-login').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget, fd = new FormData(form);
-    const email = String(fd.get('email')).trim(), password = String(fd.get('password'));
-    if (!email || !password) { showMsg(form, 'Enter your email and password.'); return; }
-    await busy($('button[type=submit]', form), () => signInWithPassword(fb, { page: 'admin', email, password, say: (t, k, d) => showMsg(form, t, k, d) }));
-  });
+  // 4.9.0: Google sign-in only.
+  $('#admin-login').addEventListener('submit', (e) => e.preventDefault());
   const sayAdmin = (text, kind, details) => showMsg($('#admin-login'), text, kind, details);
   $('#admin-google').addEventListener('click', (e) => { if (requireOnline()) signInWithGoogle(fb, { page: 'admin', button: e.currentTarget, say: sayAdmin }); });
   finishGoogleRedirect(fb, sayAdmin);
@@ -1906,7 +1903,7 @@ async function loadMembers() {
   const approvedByUnit = {};
   appr.forEach((p) => (approvedByUnit[p.unit] ??= []).push(`${p.name} (${relationLabel(p.relation)})`));
   const contact = (p) => `<td>${p.mobile ? `<a href="tel:+91${esc(p.mobile)}">+91 ${esc(p.mobile)}</a>` : ''}</td><td><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></td>`;
-  const gpill = (p) => `${p.relation ? ` <span class="rel-pill">${esc(relationLabel(p.relation))}</span>` : ''}${p.provider === 'google' ? ' <span class="status-pill">Google</span>' : ''}${p.invited ? ' <span class="status-pill">Pre-registered</span>' : ''}`;
+  const gpill = (p) => `${p.relation ? ` <span class="rel-pill">${esc(relationLabel(p.relation))}</span>` : ''}${p.provider === 'google' ? ' <span class="status-pill">Google</span>' : p.invited ? '' : ` <span class="status-pill old-login" title="${OLD_LOGIN_TIP}">Old email login</span>`}${p.invited ? ' <span class="status-pill">Pre-registered</span>' : ''}`;
 
   $('#pending-rows').innerHTML = pend.map((p) => {
     const dup = approvedByUnit[p.unit];
@@ -2226,7 +2223,7 @@ async function openMemberDialog(m, mode) {
   form.status.value = mode === 'reject' || mode === 'remove' ? 'rejected' : (m.status || 'pending');
   form.dataset.mode = mode;
   $('#member-dialog-title').textContent = mode === 'reject' ? `Reject request: ${m.name}` : mode === 'remove' ? `Remove access: ${m.name}` : m.name || 'Member request';
-  $('#member-dialog-sub').textContent = [`Requested ${whenLong(m.createdAt) || '—'}`, m.provider === 'google' ? 'signs in with Google' : 'signs in with email and password',
+  $('#member-dialog-sub').textContent = [`Requested ${whenLong(m.createdAt) || '—'}`, m.provider === 'google' ? 'signs in with Google' : m.invited ? 'pre-registered' : 'registered with an email and password (no longer used): if this is a Gmail, they sign in with Google using it; otherwise ask them to register again with a Gmail',
     m.decidedAt ? `last decision ${whenLong(m.decidedAt)}${m.decidedByEmail ? ` by ${m.decidedByEmail}` : ''}` : ''].filter(Boolean).join(' · ');
   $('#member-save').textContent = mode === 'reject' ? 'Reject' : mode === 'remove' ? 'Remove access' : 'Save';
   $('#member-save').classList.toggle('btn-danger', mode === 'reject' || mode === 'remove');
@@ -3564,7 +3561,7 @@ const PROBLEM_HELP = {
   'app-not-accepted': 'Google refused the sign-in from the Android app (“[16] Account reauth failed” — Google reports it as “closed by the user”, but the person didn’t close anything). The app copy on these phones is signed with a key whose SHA-1 isn’t in Firebase. Add it in Firebase console → Project settings → Your apps → the Android app → Add fingerprint: the SHA-1 shown below (app 2.0.1 and later report it), or, for an older app, the release key’s SHA-1 (build menu option 7 or 9) and — if members installed it from the Play Store — the “App signing key certificate” SHA-1 from Play Console → Test and release → Setup → App signing. It works a few minutes later, without rebuilding the app. Meanwhile members can sign in on the website in Chrome.',
   'closed-at-once': 'Google closed its account chooser straight away in the app. Google doesn’t accept this app copy yet: add the app’s SHA-1 fingerprint (shown below) in Firebase console → Project settings → Your apps → Android app → Add fingerprint. It works a few minutes later, without rebuilding the app.',
   'no-client-id': 'The app was built without the Web client ID. Add WEB_CLIENT_ID in app-config.properties (build menu option 7) and build again.',
-  'no-account': 'The phone has no Google account. The member can add one in the phone’s Settings → Accounts, or use email and password.',
+  'no-account': 'The phone has no Google account. The member can add one in the phone’s Settings → Accounts, or use the website in the phone’s browser.',
   'auth/invalid-credential': 'Wrong email or password (or an expired Google answer). If it repeats for one person, they can use “Forgot password?”.',
   'auth/operation-not-allowed': 'Google sign-in is switched off in Firebase console → Authentication → Sign-in method.',
   'auth/unauthorized-domain': 'This web address isn’t in Firebase console → Authentication → Settings → Authorised domains.',

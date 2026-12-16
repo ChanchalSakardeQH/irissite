@@ -93,7 +93,7 @@ const appMessage = (r) => {
   return ({
     'no-account': 'No Google account was found on this phone. Add your Gmail in the phone’s Settings → Accounts, then try again.',
     'no-client-id': 'Google sign-in isn’t set up in this copy of the app. Please use nyatiiris.com in the phone’s browser for now.',
-    'bridge': 'The app couldn’t open Google sign-in. Close the app, open it again and retry, or sign in with email and password.'
+    'bridge': 'The app couldn’t open Google sign-in. Close the app, open it again and retry, or use nyatiiris.com in the phone’s browser.'
   })[r.code] || 'Google sign-in didn’t work on this phone. Try once more, or use nyatiiris.com in the phone’s browser.';
 };
 

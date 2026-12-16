@@ -30,7 +30,7 @@ if (TEST_MODE && typeof document !== 'undefined') {
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 /** Shown at the foot of the accounts page and stored with each sign-in attempt. */
-export const SITE_VERSION = '4.8.2';
+export const SITE_VERSION = '4.9.0';
 let ready;
 
 /* ---------- Android app ----------
@@ -136,9 +136,9 @@ export function errorText(err) {
     'auth/user-disabled': 'This account has been switched off. Please contact the committee.',
     'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
     'auth/network-request-failed': 'No internet connection. Check your connection and try again.',
-    'auth/operation-not-allowed': 'Google sign-in isn’t switched on yet. Please use email and password, or contact the committee.',
+    'auth/operation-not-allowed': 'Google sign-in isn’t switched on yet. Please contact the committee.',
     'auth/unauthorized-domain': 'Sign-in isn’t available at this web address. Please contact the committee.',
-    'auth/account-exists-with-different-credential': 'This email is already registered with a password. Sign in with your email and password.',
+    'auth/account-exists-with-different-credential': 'This email was registered earlier with a password, which the Society no longer uses. Please ask the committee to remove the old registration, then register again with Google.',
     'permission-denied': 'This action isn’t allowed for your account.',
     'unavailable': 'The database can’t be reached. Check your connection and try again.',
     'app/failed': err?.message || 'Something went wrong in the app. Try again.'

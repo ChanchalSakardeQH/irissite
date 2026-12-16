@@ -19,7 +19,7 @@ export const REMINDER_KINDS = {
   invite: {
     label: 'Not registered yet',
     subject: 'Nyati IRIS: invitation to register for {unit} on the Society’s portal',
-    body: 'Dear {name},\n\nNyati IRIS CHS now keeps members’ bills, receipts, balances, notices and unit documents on the Society’s portal. You are invited to register for {unit}:\n\n1. Open {link}\n2. Press Register, sign in with Google (or with an email and password) and choose unit {unit}.\n3. The Managing Committee checks the request against the Society’s records and approves it.\n\nPlease register with {email} so the request can be matched with the Society’s records quickly.\n\n{sign}'
+    body: 'Dear {name},\n\nNyati IRIS CHS now keeps members’ bills, receipts, balances, notices and unit documents on the Society’s portal. You are invited to register for {unit}:\n\n1. Open {link}\n2. Press Register, sign in with Google (your Gmail) and choose unit {unit}.\n3. The Managing Committee checks the request against the Society’s records and approves it.\n\nPlease register with {email} so the request can be matched with the Society’s records quickly.\n\n{sign}'
   }
 };
 

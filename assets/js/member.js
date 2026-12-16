@@ -2,7 +2,7 @@
 // balance, bills, receipts and account entries. Enforced by the server's access rules.
 import { initFirebase, errorText, inApp, saveBlob, signOutUser } from './firebase.js';
 import { enableTableSort } from './tablesort.js';
-import { signInWithGoogle, finishGoogleRedirect, signInWithPassword, logSignIn, showMsg, setSignInWho } from './signin.js';
+import { signInWithGoogle, finishGoogleRedirect, logSignIn, showMsg, setSignInWho } from './signin.js';
 import { initOfflineUi, markSaved, saveForOffline } from './offline.js';
 import { getDues, fmt, esc, ownerCell, RELATIONS, relationLabel } from './data.js';
 import { ddmmyyyy, monthLabel, money, todayIST, ledgerText } from './billing-core.js';
@@ -345,31 +345,6 @@ function wireForms() {
   $('#register-role').addEventListener('change', roleNote);
   roleNote();
   $$('#register-form [name=kind]').forEach((r) => r.addEventListener('change', setRegisterKind));
-
-  $('#login-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget, fd = new FormData(form);
-    const email = String(fd.get('email')).trim(), password = String(fd.get('password'));
-    if (!email || !password) { showMsg(form, 'Enter your email and password.'); return; }
-    await busy($('button[type=submit]', form), async () => {
-      const ok = await signInWithPassword(fb, { page: 'member', email, password, say: (t, k, d) => showMsg(form, t, k, d) });
-      if (ok) form.reset();
-    });
-  });
-
-  $('#forgot-btn').addEventListener('click', async () => {
-    const form = $('#login-form');
-    const email = String(new FormData(form).get('email')).trim();
-    if (!email) { setMsg(form, 'Enter your email above, then choose “Forgot password?” again.'); return; }
-    try {
-      await A.sendPasswordResetEmail(auth, email);
-      setMsg(form, `If ${email} is registered, a password reset link is on its way.`, true);
-      logSignIn(fb, { method: 'reset', page: 'member', result: 'ok', email });
-    } catch (err) {
-      setMsg(form, errorText(err));
-      logSignIn(fb, { method: 'reset', page: 'member', result: 'failed', code: err?.code || 'unknown', email });
-    }
-  });
 
   $('#register-form').addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -162,7 +162,7 @@ function renderDues() {
   $('#dues-summary').innerHTML = summaryHTML(shown.length, totalsFor(shown, state.block === 'all' ? null : state.block));
   $('#amounts-toggle').innerHTML = `${EYE} ${state.revealed ? 'Hide amounts' : 'Show amounts'}`;
   $('#amounts-note').innerHTML = !state.revealed ? 'Amounts are hidden. Members can sign in to see them.'
-    : full?.ownOnly ? `Showing the amount of your own unit (${esc(full.units[0].unit)}). Other units’ amounts are shown only to members the committee allows${applicationsShown ? ': apply under <a href="#member">Society accounts</a> on your member page' : ''}.`
+    : full?.ownOnly ? `Showing the amount of your own unit${full.units.length > 1 ? 's' : ''} (${esc(full.units.map((x) => x.unit).join(', '))}). Other units’ amounts are shown only to members the committee allows${applicationsShown ? ': apply under <a href="#member">Society accounts</a> on your member page' : ''}.`
     : 'Amounts shown because you are signed in and allowed to see all units.';
 }
 
@@ -184,10 +184,14 @@ async function ownUnitOnly(fb, user) {
   const p = await F.getDoc(F.doc(db, 'users', user.uid)).catch(() => null);
   const prof = p?.exists() ? p.data() : null;
   if (!prof || prof.status !== 'approved' || prof.removed || (prof.access || 'full') !== 'full') return null;
-  const u = await F.getDoc(F.doc(db, 'units', prof.unit)).catch(() => null);
-  if (!u?.exists()) return null;
-  const d = u.data(), row = masked?.units.find((x) => x.id === prof.unit);
-  return { ownOnly: true, units: [{ id: prof.unit, unit: d.unit || row?.unit || prof.unit, name: d.name || '', owner: d.balance ?? null, bpm: d.bpm ?? null }] };
+  // 4.10.0: one Gmail may hold several units (moreUnits)
+  const ids = [...new Set([prof.unit, ...(prof.moreUnits || [])].filter(Boolean))];
+  const rows = (await Promise.all(ids.map((id) => F.getDoc(F.doc(db, 'units', id)).catch(() => null)))).map((u, i) => {
+    if (!u?.exists()) return null;
+    const d = u.data(), row = masked?.units.find((x) => x.id === ids[i]);
+    return { id: ids[i], unit: d.unit || row?.unit || ids[i], name: d.name || '', owner: d.balance ?? null, bpm: d.bpm ?? null };
+  }).filter(Boolean);
+  return rows.length ? { ownOnly: true, units: rows } : null;
 }
 
 let watching = false;

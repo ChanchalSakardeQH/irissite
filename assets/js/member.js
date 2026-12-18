@@ -25,7 +25,10 @@ autoMonths();   // 3.47: month fields as drop-downs
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-let fb, dues, profile = null, registering = false;
+let fb, dues, profile = null, registering = false, reRegistered = false;
+// 4.10.0: the member portal agreement as published (public/memberAgreement), read before signing in so the
+// registration tick can name it.
+let pubAg = null;
 
 main().catch((err) => console.error('Member module failed to start', err));
 
@@ -37,6 +40,7 @@ async function main() {
   fb = await initFirebase();
   if (!fb) { $('#member-unavailable').hidden = false; return; }
   wireForms();
+  loadPublicAgreement().then(updateDeclare).catch((err) => console.warn('agreement', err));
   fb.A.onAuthStateChanged(fb.auth, (user) => onUser(user).catch(showFatal));
 }
 
@@ -52,6 +56,55 @@ function unitLabel(id) {
 function fillUnitSelect() {
   $('#register-unit').insertAdjacentHTML('beforeend', dues.blocks.map((b) => `<optgroup label="${esc(b.name)}">${
     dues.units.filter((u) => u.block === b.id).map((u) => `<option value="${esc(u.id)}">${esc(u.unit)}</option>`).join('')}</optgroup>`).join(''));
+}
+
+/* ---------- 4.10.0: more than one unit; the agreement accepted with the registration ---------- */
+const unitOptions = (skip = []) => dues.blocks.map((b) => {
+  const opts = dues.units.filter((u) => u.block === b.id && !skip.includes(u.id)).map((u) => `<option value="${esc(u.id)}">${esc(u.unit)}</option>`).join('');
+  return opts ? `<optgroup label="${esc(b.name)}">${opts}</optgroup>` : '';
+}).join('');
+/** Every unit of this registration: the first one, then the others (moreUnits). */
+const unitsOf = (p) => [...new Set([p?.homeUnit || p?.unit, ...(p?.moreUnits || [])].filter(Boolean))];
+const unitsText = (list) => list.map((u) => unitLabel(u)).join(' + ');
+const CUR_KEY = 'ssCurrentUnit';
+const readCur = () => { try { return sessionStorage.getItem(CUR_KEY) || ''; } catch { return ''; } };
+const saveCur = (u) => { try { sessionStorage.setItem(CUR_KEY, u); } catch { /* private mode */ } };
+
+function addMoreUnitRow(value = '') {
+  const box = $('#reg-more');
+  if ($$('.reg-more-row', box).length >= 4) return;
+  box.insertAdjacentHTML('beforeend', `<div class="reg-more-row"><label>Another unit<select name="moreUnit"><option value="">Choose the unit</option>${unitOptions()}</select></label>
+    <button class="btn btn-small" type="button" data-more-del>Remove</button></div>`);
+  if (value) $$('.reg-more-row select', box).pop().value = value;
+  $('#reg-more-add').hidden = $$('.reg-more-row', box).length >= 4;
+}
+
+async function loadPublicAgreement() {
+  const s = await fb.F.getDoc(fb.F.doc(fb.db, 'public', 'memberAgreement')).catch(() => null);
+  pubAg = s?.exists() ? s.data() : null;
+  return pubAg;
+}
+/** The agreement a new registration accepts: the tenant agreement for tenants once published, else the member agreement. */
+function regAg(relation) {
+  if (!pubAg?.member?.version) return null;
+  return relation === 'tenant' && pubAg.tenant?.version ? pubAg.tenant : pubAg.member;
+}
+const agName = (ag) => ag?.title || 'Member Portal Use Agreement and Undertaking';
+/** The registration tick, word for word as it is recorded with the request. */
+function declareText(staff, ag) {
+  if (staff) return 'The details above are true. I will use any access only for the Society’s work and keep members’ information confidential.';
+  if (!ag) return 'The details above are true. I understand the committee checks them before giving access.';
+  return `The details above are true. I have read and agree to the Society’s bye-laws and the ${agName(ag)} (version ${ag.version}), and I understand that the Nyati IRIS committee checks these details before giving access.`;
+}
+function updateDeclare() {
+  const f = $('#register-form');
+  if (!f) return;
+  const staff = $('[name=kind]:checked', f)?.value === 'staff', ag = staff ? null : regAg(f.relation.value);
+  $('#reg-declare-text').textContent = declareText(staff, ag);
+  const note = $('#reg-ag-note');
+  note.hidden = !ag;
+  if (ag) note.innerHTML = `Ticking the box is your acceptance; it is saved with your request. Once the committee approves, a copy is emailed to you and to the Society.
+    <button class="btn-link" type="button" data-read-ag>Read the ${esc(agName(ag))} (version ${esc(ag.version)})</button>`;
 }
 
 function setMsg(el, text, ok = false) {
@@ -108,9 +161,7 @@ function setRegisterKind() {
   const staff = $('#register-form [name=kind]:checked')?.value === 'staff';
   $$('#register-form .reg-member').forEach((el) => { el.hidden = staff; const i = $('select, input', el); if (i) i.required = !staff; });
   $$('#register-form .reg-staff').forEach((el) => { el.hidden = !staff; });
-  $('#register-form input[name=declare]').closest('label').lastChild.textContent = staff
-    ? ' The details above are true. I will use any access only for the Society’s work and keep members’ information confidential.'
-    : ' The details above are true. I understand the committee checks them before giving access.';
+  updateDeclare();
 }
 
 /** completing = already signed in (e.g. signed in with Google before registering): no Google step left. */
@@ -133,6 +184,8 @@ function fillRegisterForm(d) {
   setRegisterKind();
   f.name.value = d.name || ''; f.mobile.value = d.mobile || '';
   if (d.unit) f.unit.value = d.unit;
+  $('#reg-more').innerHTML = ''; $('#reg-more-add').hidden = false;
+  (d.moreUnits || []).forEach((u) => addMoreUnitRow(u));
   if (d.relation) f.relation.value = d.relation;
   if (d.role) f.role.value = d.role;
   f.org.value = d.org || '';
@@ -146,8 +199,29 @@ async function sendRequest(user, d) {
     await F.setDoc(F.doc(db, 'staffRequests', user.uid), { name: d.name, role: d.role, org: d.org, mobile: d.mobile, email: user.email, status: 'pending', provider, createdAt: F.serverTimestamp() });
     logSignIn(fb, { method: 'register', page: 'member', result: 'ok', email: user.email, detail: `staff request as ${d.role}${d.org ? ` (${d.org})` : ''} (${provider})` });
   } else {
-    await F.setDoc(F.doc(db, 'users', user.uid), { name: d.name, unit: d.unit, mobile: d.mobile, relation: d.relation, email: user.email, status: 'pending', provider, createdAt: F.serverTimestamp() });
-    logSignIn(fb, { method: 'register', page: 'member', result: 'ok', email: user.email, detail: `request for ${d.unit} as ${relationLabel(d.relation)} (${provider})` });
+    if (!pubAg) await loadPublicAgreement().catch(() => null);
+    const ag = regAg(d.relation), more = (d.moreUnits || []).filter((u) => u && u !== d.unit).slice(0, 4);
+    const rec = { name: d.name, unit: d.unit, mobile: d.mobile, relation: d.relation, email: user.email, status: 'pending', provider, createdAt: F.serverTimestamp() };
+    if (more.length) rec.moreUnits = more;
+    const batch = F.writeBatch(db);
+    let agId = '';
+    if (ag) {
+      // 4.10.0: the registration tick is the acceptance of the agreement: saved with the request, in one batch.
+      agId = `${user.uid}_v${ag.version}`;
+      Object.assign(rec, { agreementVersion: ag.version, agreementId: agId, agreementAcceptedAt: F.serverTimestamp() });
+      batch.set(F.doc(db, 'memberAgreements', agId), {
+        uid: user.uid, email: user.email, name: d.name, mobile: d.mobile, relation: d.relation,
+        unit: d.unit, unitLabel: plainUnit(d.unit), wing: wingOf(d.unit), unitsLabel: [d.unit, ...more].map(plainUnit).join(', '),
+        version: ag.version, title: agName(ag), signedName: d.name, confirmations: [declareText(false, ag)], registration: true,
+        acceptedAt: F.serverTimestamp(), device: navigator.userAgent.slice(0, 180)
+      });
+    }
+    batch.set(F.doc(db, 'users', user.uid), rec);
+    await batch.commit();
+    logSignIn(fb, { method: 'register', page: 'member', result: 'ok', email: user.email, detail: `request for ${[d.unit, ...more].join(' + ')} as ${relationLabel(d.relation)} (${provider})${ag ? `, agreement v${ag.version} accepted` : ''}` });
+    // The signed copy is kept in the Society's Drive until the committee approves (then emailed). Quiet on failure:
+    // the committee's Members tab makes it if it isn't there.
+    if (agId) holdAgreement(agId).catch(() => {});
   }
 }
 
@@ -175,6 +249,12 @@ async function onUser(user) {
   const isAdmin = Boolean(adminSnap?.exists());
   $('.nav-admin').hidden = !isAdmin;
   profile = profSnap.exists() ? profSnap.data() : null;
+  if (profile) {
+    // 4.10.0: several units with one Gmail: profile.unit is the unit being looked at (switch in My account).
+    profile.homeUnit = profile.unit;
+    const cur = readCur();
+    if (cur && unitsOf(profile).includes(cur)) profile.unit = cur;
+  }
   let staffReq = staffSnap?.exists() ? staffSnap.data() : null;
 
   // 3.22: pre-registered by the committee from the Society's records: confirm the mobile and go straight in.
@@ -183,6 +263,7 @@ async function onUser(user) {
     if (inv?.exists() && inv.data().status === 'open') {
       const typed = readPending();
       if (typed) clearPending();
+      if (!pubAg) await loadPublicAgreement().catch(() => null);
       showInvite(user, inv.data(), typed?.mobile || '');
       return;
     }
@@ -207,7 +288,7 @@ async function onUser(user) {
       return;
     }
   }
-  if (pending) clearPending();   // already registered, or a committee / staff account
+  if (pending) { clearPending(); reRegistered = Boolean(profile); }   // already registered, or a committee / staff account
 
   if (!profile) {
     if (isAdmin) {
@@ -231,9 +312,9 @@ async function onUser(user) {
 
   if (profile.status === 'approved' && user.emailVerified) {
     noteVisit(user);
-    // 3.13: the current member portal agreement must be accepted first (new and existing members alike).
+    // 4.10.0: no separate agreement step. New members accept it with the registration tick; members registered
+    // earlier are taken as accepted (the committee can send them a copy; they can read it under My unit's documents).
     currentAg = await loadMemberAgreement().catch(() => null);
-    if (currentAg && Number(profile.agreementVersion || 0) !== currentAg.version) { showAgreement(user); return; }
     showPanel('account');
     await loadAccount();
     // In the app: note when this was loaded, and keep the Society documents on the phone too.
@@ -254,7 +335,9 @@ function showInvite(user, inv, typedMobile) {
     <form class="form" id="invite-form" novalidate>
       <label>Your full name<input type="text" name="name" autocomplete="name" maxlength="120" required></label>
       <label>Mobile number<input type="tel" name="mobile" inputmode="tel" autocomplete="tel" maxlength="18" required placeholder="10 digits"></label>
-      <p class="small-note">By pressing <strong>Confirm and continue</strong> I declare that I am the ${esc(relationLabel(inv.relation).toLowerCase())} of ${esc(unitLabel(inv.unit))} and that these details are correct. The committee may correct or remove this access if they are not. Next you will read and accept the member portal agreement.</p>
+      <p class="small-note">By pressing <strong>Confirm and continue</strong> I declare that I am the ${esc(relationLabel(inv.relation).toLowerCase())} of ${esc(unitLabel(inv.unit))} and that these details are correct. The committee may correct or remove this access if they are not.</p>
+      ${regAg(inv.relation) ? `<label class="check"><input type="checkbox" name="declare" required> <span>${esc(declareText(false, regAg(inv.relation)))}</span></label>
+      <p class="small-note">A copy is emailed to you and to the Society. <button class="btn-link" type="button" data-read-ag>Read the ${esc(agName(regAg(inv.relation)))} (version ${esc(regAg(inv.relation).version)})</button></p>` : ''}
       <p class="form-msg" role="alert"></p>
       <div class="form-actions"><button class="btn btn-primary" type="submit">Confirm and continue</button><button class="btn" type="button" data-signout>Not me, sign out</button></div>
     </form></div>`;
@@ -271,15 +354,28 @@ async function confirmInvite(e, user, inv) {
   if (/^(91|0)[6-9]\d{9}$/.test(mobile)) mobile = mobile.slice(-10);
   if (name.length < 3) return setMsg(f, 'Write your full name.');
   if (!/^[6-9]\d{9}$/.test(mobile)) return setMsg(f, 'Enter your 10-digit mobile number.');
+  const ag = regAg(inv.relation);
+  if (ag && !f.declare?.checked) return setMsg(f, 'Tick the box to confirm that you agree to the member portal agreement.');
   const provider = user.providerData?.[0]?.providerId === 'password' ? 'password' : 'google';
   await busy($('button[type=submit]', f), async () => {
     try {
       const batch = F.writeBatch(db);
-      batch.set(F.doc(db, 'users', user.uid), { name, unit: inv.unit, mobile, relation: inv.relation, email: user.email, status: 'approved', access: inv.access,
-        provider, invited: true, createdAt: F.serverTimestamp(), decidedAt: F.serverTimestamp(), decidedBy: inv.createdBy, decidedByEmail: inv.createdByEmail || '' });
+      const rec = { name, unit: inv.unit, mobile, relation: inv.relation, email: user.email, status: 'approved', access: inv.access,
+        provider, invited: true, createdAt: F.serverTimestamp(), decidedAt: F.serverTimestamp(), decidedBy: inv.createdBy, decidedByEmail: inv.createdByEmail || '' };
+      const agId = ag ? `${user.uid}_v${ag.version}` : '';
+      if (ag) {
+        // 4.10.0: the tick is the acceptance of the agreement, saved with the first sign-in.
+        Object.assign(rec, { agreementVersion: ag.version, agreementId: agId, agreementAcceptedAt: F.serverTimestamp() });
+        batch.set(F.doc(db, 'memberAgreements', agId), { uid: user.uid, email: user.email, name, mobile, relation: inv.relation,
+          unit: inv.unit, unitLabel: plainUnit(inv.unit), wing: wingOf(inv.unit), unitsLabel: plainUnit(inv.unit),
+          version: ag.version, title: agName(ag), signedName: name, confirmations: [declareText(false, ag)], registration: true,
+          acceptedAt: F.serverTimestamp(), device: navigator.userAgent.slice(0, 180) });
+      }
+      batch.set(F.doc(db, 'users', user.uid), rec);
       batch.update(F.doc(db, 'memberInvites', String(user.email).toLowerCase()), { status: 'used', usedBy: user.uid, usedAt: F.serverTimestamp() });
       await batch.commit();
       logSignIn(fb, { method: 'register', page: 'member', result: 'ok', email: user.email, detail: `pre-registered: ${inv.unit} as ${relationLabel(inv.relation)} (${provider})` });
+      if (agId) archiveAgreement(agId).catch(() => {});   // approved already: saved in the unit's folder and emailed
       await onUser(user);
     } catch (err) { setMsg(f, errorText(err)); }
   });
@@ -298,13 +394,16 @@ function renderStaffStatus(user, req) {
 
 function renderStatus(user) {
   showPanel('status');
-  const unit = esc(unitLabel(profile.unit));
+  const unit = esc(unitsText(unitsOf(profile)));
   const as = profile.relation ? ` as ${esc(relationLabel(profile.relation).toLowerCase())}` : '';
   const verify = user.emailVerified ? '' : `<p>Confirm your email address: open the link we sent to <strong>${esc(user.email)}</strong>. Check your spam folder if it isn’t in your inbox.</p>`;
   const verifyBtns = user.emailVerified ? '' : `<button class="btn" type="button" data-act="resend">Resend link</button>
     <button class="btn btn-primary" type="button" data-act="recheck">I’ve confirmed my email</button>`;
+  const sentOn = profile.createdAt?.toDate ? profile.createdAt.toDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const agLine = profile.agreementVersion ? `<p>Your acceptance of the member portal agreement (version ${esc(profile.agreementVersion)}) is recorded with your request. Once the committee approves, a copy is emailed to you and to the Society.</p>` : '';
+  const again = reRegistered ? `<p class="callout"><strong>You have already registered with ${esc(user.email)}.</strong> There is no need to register again.</p>` : '';
   const body = profile.status === 'pending'
-    ? `<h2>Request sent</h2><p>Your request for ${unit}${as} is waiting for approval. The committee checks each request against the member register before giving access.</p>${verify}`
+    ? `${again}<h2>Your approval is pending</h2><p>Your request${sentOn ? ` of ${esc(sentOn)}` : ''} for ${unit}${as} is waiting for the committee’s approval. The committee checks each request against the member register before giving access. You can sign in again any time to see where it stands.</p>${agLine}${verify}`
     : profile.status === 'approved'
       ? `<h2>Access approved</h2><p>Your access to ${unit} is approved.</p>${verify}`
       : `<h2>${profile.removed ? 'Access removed' : 'Request not approved'}</h2>
@@ -333,7 +432,28 @@ function wireForms() {
   $('#register-relation').addEventListener('change', (e) => {
     const r = e.currentTarget.value;
     $('#register-relation-note').textContent = relNote[r] || relNote.owner;
+    updateDeclare();   // tenants accept the tenant agreement once one is published
   });
+  // 4.10.0: more units with the same Gmail; reading the agreement before ticking the box
+  $('#reg-more-add').addEventListener('click', () => addMoreUnitRow());
+  $('#reg-more').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-more-del]')) return;
+    e.target.closest('.reg-more-row').remove(); $('#reg-more-add').hidden = false;
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-read-ag]');
+    if (!b) return;
+    const ag = b.dataset.readAg === 'mine' ? currentAg : regAg($('#register-form').relation.value);
+    if (!ag) return;
+    $('#reg-ag-doc').innerHTML = agreementHTML(ag, b.dataset.readAg === 'mine' && profile ? person(fb.auth.currentUser) : {});
+    $('#reg-ag-dialog').showModal();
+  });
+  $('#reg-ag-close').addEventListener('click', () => $('#reg-ag-dialog').close());
+  $('#unit-switch-sel').addEventListener('change', async (e) => {
+    profile.unit = e.currentTarget.value; saveCur(profile.unit);
+    await loadAccount();
+  });
+  $('#more-units-form').addEventListener('submit', askMoreUnit);
   // Staff and officials: role, and what that role usually gets (the committee decides the final access).
   $('#register-role').innerHTML = SELF_REGISTER_ROLES.map((r) => `<option>${esc(r)}</option>`).join('');
   const roleNote = () => {
@@ -351,6 +471,7 @@ function wireForms() {
     const form = e.currentTarget, fd = new FormData(form);
     const name = String(fd.get('name')).trim().replace(/\s+/g, ' ');
     const unit = String(fd.get('unit'));
+    const moreUnits = [...new Set(fd.getAll('moreUnit').map(String).filter((u) => u && u !== unit))];
     const mobile = String(fd.get('mobile')).replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
     const relation = RELATIONS[String(fd.get('relation'))] ? String(fd.get('relation')) : 'owner';
     const staff = fd.get('kind') === 'staff';
@@ -360,8 +481,9 @@ function wireForms() {
     if (name.length < 3) return setMsg(form, 'Enter your full name.');
     if (!staff && !unit) return setMsg(form, 'Choose your unit.');
     if (!/^[6-9]\d{9}$/.test(mobile)) return setMsg(form, 'Enter a 10-digit Indian mobile number.');
-    if (!fd.get('declare')) return setMsg(form, 'Tick the box to confirm the details are true.');
-    const details = { staff, name, unit: staff ? '' : unit, relation, role, org, mobile };
+    if (!fd.get('declare')) return setMsg(form, staff || !regAg(relation) ? 'Tick the box to confirm the details are true.' : 'Tick the box to confirm the details are true and that you agree to the member portal agreement.');
+    if (!staff && fd.getAll('moreUnit').some((u) => !u)) return setMsg(form, 'Choose the other unit, or press Remove next to it.');
+    const details = { staff, name, unit: staff ? '' : unit, moreUnits: staff ? [] : moreUnits, relation, role, org, mobile };
     setMsg(form, '');
     if (!completing) {
       // Gmail is the login: open Google; the request is sent when it returns (onUser).
@@ -380,7 +502,7 @@ function wireForms() {
       registering = true;
       try {
         await sendRequest(auth.currentUser, details);
-        form.reset(); setRegisterKind();
+        form.reset(); $('#reg-more').innerHTML = ''; $('#reg-more-add').hidden = false; setRegisterKind();
       } catch (err) {
         setMsg(form, errorText(err));
         logSignIn(fb, { method: 'register', page: 'member', result: 'failed', code: err?.code || 'unknown', email: auth.currentUser?.email || '', detail: staff ? `staff request as ${role}` : `request for ${unit}` });
@@ -473,12 +595,46 @@ async function acceptAgreement(e) {
   });
 }
 
+/** 4.10.0: ask the committee to add another unit (a second flat, or a shop) to this Gmail. */
+function renderMoreUnits() {
+  const box = $('#more-units'), asked = profile.askUnits || [];
+  box.hidden = false;
+  $('#more-units-sel').innerHTML = `<option value="">Choose the unit</option>${unitOptions([...unitsOf(profile), ...asked])}`;
+  $('#more-units-note').innerHTML = `Your Gmail is registered for <strong>${esc(unitsText(unitsOf(profile)))}</strong>. If you also own another unit, ask here; the committee checks it against the member register, as for your first unit.`
+    + (asked.length ? `<br><strong>Waiting for the committee:</strong> ${esc(unitsText(asked))}.` : '');
+  if (asked.length) box.open = true;
+}
+async function askMoreUnit(e) {
+  e.preventDefault();
+  const f = e.currentTarget, u = f.unit.value, { F, db } = fb;
+  if (!u) return setMsg(f, 'Choose the unit.');
+  const asked = [...new Set([...(profile.askUnits || []), u])].slice(0, 5);
+  await busy($('button[type=submit]', f), async () => {
+    try {
+      await F.updateDoc(F.doc(db, 'users', fb.auth.currentUser.uid), { askUnits: asked, askUnitsAt: F.serverTimestamp() });
+      profile.askUnits = asked;
+      renderMoreUnits();
+      setMsg(f, `Sent. The committee will check ${unitLabel(u)} and add it to your access.`, true);
+    } catch (err) { setMsg(f, errorText(err)); }
+  });
+}
+
 /** 3.16: the member's last visit, at most once a day, so the committee can remind members who don't visit. */
 function noteVisit(user) {
   const last = profile.lastSeenAt?.toDate ? profile.lastSeenAt.toDate() : null;
   if (!navigator.onLine || (last && Date.now() - last.getTime() < 20 * 3600 * 1000)) return;
   const { F, db } = fb;
   F.updateDoc(F.doc(db, 'users', user.uid), { lastSeenAt: F.serverTimestamp() }).catch((err) => console.warn('last visit', err));
+}
+
+/** 4.10.0: the agreement accepted with the registration: PDF kept in the Society's Drive until approval (no email yet). */
+async function holdAgreement(id) {
+  const { F, db } = fb;
+  await loadDriveCfg(fb);
+  if (!driveReady()) return null;
+  const r = await driveCall(fb, 'registrationAgreement', { agreementId: id });
+  await F.updateDoc(F.doc(db, 'memberAgreements', id), { pdf: r.pdf, emailed: false, emailNote: r.note || '', archivedAt: F.serverTimestamp() });
+  return r;
 }
 
 /** PDF in the unit's Drive folder and email (with a copy to the Society). Quiet on failure; tried again on the next visit. */
@@ -563,6 +719,10 @@ async function loadMyDocs() {
     if (rec && !rec.emailed && agreementRetried !== id && !recentlyRetried(id)) { agreementRetried = id; archiveAgreement(id).then((r) => { markRetried(id); if (r) loadMyDocs(); }).catch(() => {}); }
     $('#my-agreement').innerHTML = rec ? `Member portal agreement: version ${esc(rec.version)} accepted by ${esc(rec.signedName)}${rec.acceptedAt?.toDate ? ` on ${rec.acceptedAt.toDate().toLocaleDateString('en-IN')}` : ''}.
       ${rec.pdf ? `<button class="file-link" type="button" data-agreement="${esc(id)}">Download your copy</button>` : '<span class="muted">Your copy is being prepared.</span>'}` : '';
+  } else if (currentAg) {
+    // 4.10.0: registered before the agreement was part of registration: it applies; they can read it here.
+    $('#my-agreement').innerHTML = `The ${esc(currentAg.title || 'member portal agreement')} (version ${esc(currentAg.version)}) applies to your use of this portal.
+      <button class="file-link" type="button" data-read-ag="mine">Read it</button>`;
   }
   const ready = driveReady();
   $$('#md-add [data-md-add]').forEach((b) => (b.disabled = !ready));
@@ -893,6 +1053,12 @@ async function loadAccount() {
   loadMySignedAgreements().catch((err) => console.warn('signed agreements', err));
   loadInterestInfo().catch((err) => console.warn('interest info', err));
   $('#account-unit').textContent = unitLabel(unitId);
+  // 4.10.0: one Gmail, several units: choose which unit's account to see; ask for another unit.
+  const mine = unitsOf(profile);
+  $('#unit-switch').hidden = mine.length < 2;
+  $('#unit-switch-sel').innerHTML = mine.map((u) => `<option value="${esc(u)}">${esc(unitLabel(u))}</option>`).join('');
+  $('#unit-switch-sel').value = unitId;
+  renderMoreUnits();
   $('#account-name').textContent = `${profile.name} · ${relationLabel(profile.relation)}`;
   $('#account-email').textContent = (fb.auth.currentUser?.email || profile.email) ? `Signed in as ${fb.auth.currentUser?.email || profile.email}` : '';   // 4.0.6
   // Access 'basic' (set by the committee, e.g. for a caretaker): Society accounts and documents only.

@@ -1877,6 +1877,19 @@ const tsDate = (ts) => (ts?.toDate ? ts.toDate() : null);
 const whenShort = (ts) => (tsDate(ts) ? fmtDate(tsDate(ts), { day: '2-digit', month: 'short', year: 'numeric' }) : '');
 const whenLong = (ts) => (tsDate(ts) ? tsDate(ts).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 const memberUnitLabel = (id) => { const u = units.find((x) => x.id === id) || dues.units.find((x) => x.id === id); return u ? u.unit : (id || ''); };
+// 4.10.0: one Gmail for several units (users/{uid}.moreUnits, approved by the committee).
+const memberUnitsOf = (m) => [...new Set([m.unit, ...(m.moreUnits || [])].filter(Boolean))];
+const memberUnitsLabel = (m) => memberUnitsOf(m).map(memberUnitLabel).join(' + ');
+const unitKey = (t) => String(t || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+/** "C 402, S-05" → ['C-402', 'S-05']; unknown names are returned in bad. */
+function parseUnitList(text) {
+  const list = units.length ? units : dues.units, ids = [], bad = [];
+  String(text || '').split(/[,;+\n]+/).map((x) => x.trim()).filter(Boolean).forEach((t) => {
+    const u = list.find((x) => unitKey(x.unit) === unitKey(t) || unitKey(x.id) === unitKey(t));
+    if (u) { if (!ids.includes(u.id)) ids.push(u.id); } else bad.push(t);
+  });
+  return { ids, bad };
+}
 const csvText = (rows) => rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
 const saveCsv = (rows, name) => saveBlob(new Blob(['﻿' + csvText(rows)], { type: 'text/csv' }), name).catch((err) => alert(errorText(err)));
 
@@ -1901,17 +1914,25 @@ async function loadMembers() {
   const appr = memberDocs.filter((m) => m.status === 'approved').sort((a, b) => memberUnitLabel(a.unit).localeCompare(memberUnitLabel(b.unit), 'en', { numeric: true }));
   const rej = memberDocs.filter((m) => m.status === 'rejected').sort((a, b) => (tsDate(b.decidedAt) || 0) - (tsDate(a.decidedAt) || 0));
   const approvedByUnit = {};
-  appr.forEach((p) => (approvedByUnit[p.unit] ??= []).push(`${p.name} (${relationLabel(p.relation)})`));
+  appr.forEach((p) => memberUnitsOf(p).forEach((u) => (approvedByUnit[u] ??= []).push(`${p.name} (${relationLabel(p.relation)})`)));
+  // 4.10.0: approved members asking for another unit with the same Gmail
+  const asks = appr.filter((p) => (p.askUnits || []).length);
   const contact = (p) => `<td>${p.mobile ? `<a href="tel:+91${esc(p.mobile)}">+91 ${esc(p.mobile)}</a>` : ''}</td><td><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></td>`;
   const gpill = (p) => `${p.relation ? ` <span class="rel-pill">${esc(relationLabel(p.relation))}</span>` : ''}${p.provider === 'google' ? ' <span class="status-pill">Google</span>' : p.invited ? '' : ` <span class="status-pill old-login" title="${OLD_LOGIN_TIP}">Old email login</span>`}${p.invited ? ' <span class="status-pill">Pre-registered</span>' : ''}`;
 
   $('#pending-rows').innerHTML = pend.map((p) => {
-    const dup = approvedByUnit[p.unit];
-    return `<tr><td class="unit">${esc(memberUnitLabel(p.unit))}${dup ? `<span class="dup-warning">Already approved for this unit: ${esc(dup.join(', '))}</span>` : ''}</td>
+    const dup = memberUnitsOf(p).flatMap((u) => (approvedByUnit[u] || []).map((x) => `${memberUnitLabel(u)}: ${x}`));
+    return `<tr><td class="unit">${esc(memberUnitsLabel(p))}${dup.length ? `<span class="dup-warning">Already approved: ${esc(dup.join(', '))}</span>` : ''}</td>
       <td>${esc(p.name)}${gpill(p)}${invitedTag(p)}</td>${contact(p)}<td>${whenShort(p.createdAt)}</td>
       <td><div class="row-actions"><button class="btn btn-small btn-primary" type="button" data-act="approve" data-uid="${esc(p.id)}">Approve</button>
       <button class="btn btn-small btn-danger" type="button" data-act="reject" data-uid="${esc(p.id)}">Reject</button>
       <button class="btn btn-small" type="button" data-act="edit" data-uid="${esc(p.id)}">Edit</button></div></td></tr>`;
+  }).join('') + asks.map((p) => {
+    const dup = p.askUnits.flatMap((u) => (approvedByUnit[u] || []).map((x) => `${memberUnitLabel(u)}: ${x}`));
+    return `<tr class="ask-row"><td class="unit">${esc(p.askUnits.map(memberUnitLabel).join(' + '))}<span class="sub">another unit for an approved member (has ${esc(memberUnitsLabel(p))})</span>${dup.length ? `<span class="dup-warning">Already approved: ${esc(dup.join(', '))}</span>` : ''}</td>
+      <td>${esc(p.name)}${gpill(p)}</td>${contact(p)}<td>${whenShort(p.askUnitsAt)}</td>
+      <td><div class="row-actions"><button class="btn btn-small btn-primary" type="button" data-act="addunits" data-uid="${esc(p.id)}">Add the unit</button>
+      <button class="btn btn-small btn-danger" type="button" data-act="declineunits" data-uid="${esc(p.id)}">Decline</button></div></td></tr>`;
   }).join('') || '<tr><td colspan="6" class="empty">No requests waiting.</td></tr>';
 
   const agV = await loadMemberAgreementBox(appr).catch((err) => { console.warn('member agreement', err); return 0; });
@@ -1919,7 +1940,8 @@ async function loadMembers() {
   const agSnap = agV ? await F.getDocs(F.collection(db, 'memberAgreements')).catch(() => ({ docs: [] })) : { docs: [] };
   memberAgreementRecs = new Map(agSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
   checkAgreementMail(appr, agV).catch((err) => console.warn('agreement mail check', err));
-  $('#approved-rows').innerHTML = appr.map((p) => `<tr><td class="unit">${esc(memberUnitLabel(p.unit))}</td><td>${esc(p.name)}${gpill(p)}</td>
+  holdPendingAgreements(pend).catch((err) => console.warn('registration agreements', err));
+  $('#approved-rows').innerHTML = appr.map((p) => `<tr><td class="unit">${esc(memberUnitsLabel(p))}</td><td>${esc(p.name)}${gpill(p)}</td>
       <td class="access-note">${(p.access || 'full') === 'full' ? 'Unit account' : 'No unit account'}${viewExtras(p)}</td>${contact(p)}
       <td>${agreementCell(p, agV, memberAgreementRecs.get(p.agreementId))}</td>
       <td><div class="row-actions">${agreementSendBtn(p, agV, memberAgreementRecs.get(p.agreementId))}<button class="btn btn-small" type="button" data-act="edit" data-uid="${esc(p.id)}">Edit</button>
@@ -2154,7 +2176,7 @@ const ACTION_TEXT = { approved: 'Approved', rejected: 'Rejected', removed: 'Acce
 
 const SITE_LINK = /^https?:$/.test(location.protocol) && !/androidplatform/.test(location.host) ? `${location.origin}/#member` : 'https://nyatiiris.com/#member';
 function notifyText(m, action) {
-  const unit = memberUnitLabel(m.unit), first = (m.name || '').split(' ')[0] || 'Member';
+  const unit = memberUnitsLabel(m), first = (m.name || '').split(' ')[0] || 'Member';
   const sign = `\n\n${SIGN_OFF}`;
   const why = m.reason ? `\nReason: ${m.reason}` : '';
   if (action === 'approved') {
@@ -2175,7 +2197,7 @@ function showNotify(m, action) {
   const t = notifyText(m, action);
   const mail = `mailto:${encodeURIComponent(m.email || '')}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
   const wa = m.mobile ? `https://wa.me/91${m.mobile}?text=${encodeURIComponent(`${t.subject}\n\n${t.body}`)}` : '';
-  box.innerHTML = `<p><strong>${esc(ACTION_TEXT[action])}: ${esc(m.name)} (${esc(memberUnitLabel(m.unit))}).</strong> Let them know${m.reason && action !== 'approved' ? ', with the reason' : ''}:</p>
+  box.innerHTML = `<p><strong>${esc(ACTION_TEXT[action])}: ${esc(m.name)} (${esc(memberUnitsLabel(m))}).</strong> Let them know${m.reason && action !== 'approved' ? ', with the reason' : ''}:</p>
     <div class="form-actions"><a class="btn btn-small btn-primary" href="${esc(mail)}" data-notify="email" data-uid="${esc(m.id)}">Send email</a>
     ${wa ? `<a class="btn btn-small" href="${esc(wa)}" target="_blank" rel="noopener" data-notify="whatsapp" data-uid="${esc(m.id)}">Send WhatsApp</a>` : ''}
     <button class="btn btn-small" type="button" id="notice-close">Close</button></div>`;
@@ -2211,6 +2233,9 @@ async function openMemberDialog(m, mode) {
   $('#md-unit').innerHTML = `${unitList.some((u) => u.id === m.unit) ? '' : `<option value="${esc(m.unit || '')}">${esc(m.unit || 'Choose unit')}</option>`}${
     unitList.map((u) => `<option value="${esc(u.id)}">${esc(u.unit)}${u.name ? ' – ' + esc(u.name) : ''}</option>`).join('')}`;
   form.name.value = m.name || ''; form.unit.value = m.unit || ''; form.mobile.value = m.mobile || ''; form.email.value = m.email || '';
+  form.moreUnits.value = (m.moreUnits || []).map(memberUnitLabel).join(', ');
+  $('#md-ask').hidden = !(m.askUnits || []).length;
+  $('#md-ask').textContent = (m.askUnits || []).length ? `Asks for: ${m.askUnits.map(memberUnitLabel).join(', ')} (add them above to approve, or use Decline in Requests waiting).` : '';
   form.reason.value = m.reason || '';
   form.relation.value = m.relation || 'owner';
   form.access.value = m.access || defaultAccess(m.relation);
@@ -2250,8 +2275,15 @@ async function saveMemberDialog() {
   if (name.length < 3) return setMsg(form, 'Enter the full name.');
   if (!unit) return setMsg(form, 'Choose the unit.');
   if (mobile && !/^[6-9]\d{9}$/.test(mobile)) return setMsg(form, 'Enter a 10-digit Indian mobile number.');
-  const patch = { name, unit, mobile, reason, relation, access };
+  const more = parseUnitList(form.moreUnits.value);
+  if (more.bad.length) return setMsg(form, `Unknown unit: ${more.bad.join(', ')}. Write the units as on the bills, e.g. C 402.`);
+  const moreUnits = more.ids.filter((u) => u !== unit).slice(0, 5);
+  const patch = { name, unit, mobile, reason, relation, access, moreUnits };
   const changes = [];
+  if (moreUnits.join() !== (m.moreUnits || []).join()) {
+    changes.push(`more units ${(m.moreUnits || []).map(memberUnitLabel).join(', ') || '—'} → ${moreUnits.map(memberUnitLabel).join(', ') || '—'}`);
+    if ((m.askUnits || []).length) patch.askUnits = m.askUnits.filter((u) => !moreUnits.includes(u) && u !== unit);
+  }
   if (name !== (m.name || '')) changes.push(`name ${m.name || '—'} → ${name}`);
   if (unit !== (m.unit || '')) changes.push(`unit ${memberUnitLabel(m.unit) || '—'} → ${memberUnitLabel(unit)}`);
   if (mobile !== (m.mobile || '')) changes.push(`mobile ${m.mobile || '—'} → ${mobile || '—'}`);
@@ -3544,7 +3576,7 @@ async function loadDirectory() {
 }
 function renderDirectory() {
   const q = $('#dir-search').value.trim().toLowerCase();
-  const list = (units.length ? units : dues.units).map((u) => ({ id: u.id, unit: u.unit, name: u.name || '', people: directoryPeople.filter((p) => p.unit === u.id) }));
+  const list = (units.length ? units : dues.units).map((u) => ({ id: u.id, unit: u.unit, name: u.name || '', people: directoryPeople.filter((p) => p.unit === u.id || (p.moreUnits || []).includes(u.id)) }));
   const hit = (x) => !q || [x.unit, x.name, ...x.people.flatMap((p) => [p.name, p.mobile])].some((v) => String(v || '').toLowerCase().includes(q));
   $('#dir-rows').innerHTML = list.filter(hit).map((x) => `<tr><td class="unit">${esc(x.unit)}</td><td>${esc(x.name)}</td>
     <td>${x.people.length ? `<ul>${x.people.map((p) => `<li>${esc(p.name)} <span class="rel-pill">${esc(relationLabel(p.relation))}</span>${p.mobile ? ` <a href="tel:+91${esc(p.mobile)}">+91 ${esc(p.mobile)}</a>` : ''}</li>`).join('')}</ul>` : '<span class="muted">—</span>'}</td></tr>`).join('')
@@ -3707,21 +3739,40 @@ function wireMembers() {
     if (act === 'restore' && !confirm(`Move ${m.name}'s request back to Requests waiting?`)) return;
     let approveWhy = '';
     if (act === 'approve') {
-      approveWhy = await askApproval({ title: `Approve ${m.name} as a member of the portal?`, facts: [['Unit', memberUnitLabel(m.unit)], ['As', relationLabel(m.relation)],
-        ['Email', m.email || ''], ['Mobile', m.mobile ? `+91 ${m.mobile}` : '']], note: 'They can then sign in and see their unit’s account.' });
+      approveWhy = await askApproval({ title: `Approve ${m.name} as a member of the portal?`, facts: [[memberUnitsOf(m).length > 1 ? 'Units' : 'Unit', memberUnitsLabel(m)], ['As', relationLabel(m.relation)],
+        ['Email', m.email || ''], ['Mobile', m.mobile ? `+91 ${m.mobile}` : '']], note: `They can then sign in and see their unit’s account.${m.agreementId ? ` The member portal agreement they accepted when registering (version ${m.agreementVersion}) is then emailed to them, with a copy to the Society.` : ''}` });
       if (!approveWhy) return;
+    }
+    if (act === 'addunits' || act === 'declineunits') {
+      const ask = m.askUnits || [], add = act === 'addunits';
+      const why = await askApproval({ title: `${add ? 'Add' : 'Decline'} ${ask.map(memberUnitLabel).join(' + ')} for ${m.name}?`,
+        facts: [['Has', memberUnitsLabel(m)], ['Asks for', ask.map(memberUnitLabel).join(' + ')], ['Email', m.email || ''], ['Mobile', m.mobile ? `+91 ${m.mobile}` : '']],
+        note: add ? 'Check it against the member register first. They will see this unit’s account with the same Gmail.' : 'They can ask again from their page.' });
+      if (!why) return;
+      await busy(btn, async () => {
+        try {
+          const moreUnits = add ? [...new Set([...(m.moreUnits || []), ...ask])].filter((u) => u !== m.unit).slice(0, 5) : (m.moreUnits || []);
+          await decideMember(m, { moreUnits, askUnits: [] }, 'edited', { reason: why, changes: `${add ? 'added' : 'declined'} another unit: ${ask.map(memberUnitLabel).join(', ')}` });
+          await loadMembers();
+        } catch (err) { alert(errorText(err)); }
+      });
+      return;
     }
     await busy(btn, async () => {
       try {
         if (act === 'approve') await decideMember(m, { status: 'approved', removed: false, access: m.access || defaultAccess(m.relation) }, 'approved', { reason: approveWhy });
         if (act === 'restore') await decideMember(m, { status: 'pending', removed: false }, 'restored');
+        // 4.10.0: the agreement accepted with the registration goes to the member (copy to the Society) on approval.
+        const sent = act === 'approve' && m.agreementId ? await sendApprovedAgreement(m.agreementId) : '';
         await loadMembers();
         const fresh = memberDocs.find((x) => x.id === m.id);
         showNotify(fresh || m, act === 'approve' ? 'approved' : 'restored');
+        if (sent) $('#member-notice').insertAdjacentHTML('afterbegin', `<p class="small-note">${esc(sent)}</p>`);
       } catch (err) { alert(errorText(err)); }
     });
   };
   ['#pending-rows', '#approved-rows', '#rejected-rows'].forEach((id) => $(id).addEventListener('click', handler));
+  $('#ma-deemed-send').addEventListener('click', () => sendDeemedCopies().catch((err) => { $('#ma-deemed-msg').textContent = errorText(err); }));
 
   $('#member-notice').addEventListener('click', (e) => {
     if (e.target.closest('#notice-close')) { $('#member-notice').hidden = true; return; }
@@ -5368,6 +5419,80 @@ async function resendAgreement(id, btn, msg = $('#uf-mdocs-msg'), after = async 
   });
 }
 
+/** 4.10.0: email the agreement accepted at registration once approved (the Drive script moves the PDF to the unit's folder). */
+async function sendApprovedAgreement(id) {
+  try {
+    await loadDriveCfg(fb);
+    if (!driveReady()) return 'The agreement copy wasn’t emailed: the Society’s Google Drive isn’t connected.';
+    const r = await driveCall(fb, 'resendAgreement', { agreementId: id });
+    const { F, db } = fb;
+    await F.updateDoc(F.doc(db, 'memberAgreements', id), { pdf: r.pdf, emailed: Boolean(r.emailed), emailedTo: r.emailedTo || '', cc: r.cc || '', emailNote: r.note || '', resentAt: F.serverTimestamp(), resentBy: uid });
+    return r.held ? `Member emails are off: the agreement copy went to ${r.emailedTo} only.` : r.emailed ? `The member portal agreement was emailed to ${r.emailedTo}, with a copy to ${r.cc}.` : `The agreement copy wasn’t emailed: ${r.note || 'see the Drive script'}. Use ✉ Send next to the member later.`;
+  } catch (err) { return `The agreement copy wasn’t emailed: ${errorText(err)}. Use ✉ Send next to the member later.`; }
+}
+/** 4.10.0: a registration's agreement not yet in the Drive (e.g. the member's page couldn't reach it): keep it there now. */
+const heldTried = new Set();
+async function holdPendingAgreements(pend) {
+  if (!canDo('members')) return;
+  const todo = pend.filter((p) => p.agreementId && !heldTried.has(p.agreementId) && memberAgreementRecs.get(p.agreementId) && !memberAgreementRecs.get(p.agreementId).pdf);
+  if (!todo.length) return;
+  await loadDriveCfg(fb);
+  if (!driveReady()) return;
+  for (const p of todo) {
+    heldTried.add(p.agreementId);
+    try {
+      const r = await driveCall(fb, 'resendAgreement', { agreementId: p.agreementId });
+      await fb.F.updateDoc(fb.F.doc(fb.db, 'memberAgreements', p.agreementId), { pdf: r.pdf, emailed: Boolean(r.emailed), emailNote: r.note || '', archivedAt: fb.F.serverTimestamp() });
+    } catch (err) { console.warn('registration agreement', err); }
+  }
+}
+/** 4.10.0: the published agreements, readable before signing in (the registration tick names the version). */
+async function syncPublicAgreement() {
+  if (!canDo('committee') || !maCur.member?.sections) return;
+  const { F, db } = fb;
+  const pub = await F.getDoc(F.doc(db, 'public', 'memberAgreement')).catch(() => null);
+  const strip = (a) => (a?.sections ? { title: a.title || '', intro: a.intro || [], sections: a.sections, closing: a.closing || '', version: a.version, audience: a.audience || 'member', publishedOn: a.publishedOn || '' } : null);
+  const want = { member: strip(maCur.member), tenant: strip(maCur.tenant) };
+  const have = pub?.exists() ? pub.data() : {};
+  if (have.member?.version === want.member?.version && (have.tenant?.version || 0) === (want.tenant?.version || 0)) return;
+  await F.setDoc(F.doc(db, 'public', 'memberAgreement'), { ...want, updatedAt: F.serverTimestamp() }).catch((err) => console.warn('public agreement', err));
+}
+/** 4.10.0: members registered before the tick: record that the agreement applies (deemed) and email them a copy. */
+async function sendDeemedCopies() {
+  const msg = $('#ma-deemed-msg'), { F, db } = fb;
+  const list = memberDocs.filter((p) => p.status === 'approved' && !p.removed && !p.agreementId && agV(p));
+  if (!list.length) { msg.textContent = 'Everyone has a copy recorded.'; return; }
+  if (!confirm(`Send the member portal agreement to ${list.length} member${list.length === 1 ? '' : 's'} registered earlier?\n\nFor each, a PDF marked “applies to” is saved in the unit’s Agreements folder and emailed to the member with a copy to the Society (one email each; Google allows about 100 a day).`)) return;
+  await loadDriveCfg(fb);
+  if (!driveReady()) { msg.textContent = 'Connect the Society’s Google Drive first (Expenses → Set-up).'; return; }
+  let done = 0, failed = 0;
+  await busy($('#ma-deemed-send'), async () => {
+    for (const p of list) {
+      msg.className = 'form-msg'; msg.textContent = `Sending ${done + failed + 1} of ${list.length}: ${memberUnitsLabel(p)} ${p.name}…`;
+      const v = agV(p), id = `${p.id}_v${v}`, ag = isTenant(p) && maCur.tenant?.version === v ? maCur.tenant : maCur.member;
+      const u = (units.length ? units : dues.units).find((x) => x.id === p.unit);
+      try {
+        const batch = F.writeBatch(db);
+        batch.set(F.doc(db, 'memberAgreements', id), { uid: p.id, email: p.email || '', name: p.name || '', mobile: p.mobile || '', relation: p.relation || '',
+          unit: p.unit, unitLabel: memberUnitLabel(p.unit), wing: u ? blockName(u.block) : '', unitsLabel: memberUnitsOf(p).map(memberUnitLabel).join(', '),
+          version: v, title: ag?.title || '', signedName: p.name || '', confirmations: [], deemed: true, recordedBy: uid, acceptedAt: F.serverTimestamp() });
+        batch.update(F.doc(db, 'users', p.id), { agreementVersion: v, agreementId: id, agreementDeemed: true, agreementAcceptedAt: F.serverTimestamp() });
+        await batch.commit();
+        const r = await driveCall(fb, 'resendAgreement', { agreementId: id });
+        await F.updateDoc(F.doc(db, 'memberAgreements', id), { pdf: r.pdf, emailed: Boolean(r.emailed), emailedTo: r.emailedTo || '', cc: r.cc || '', emailNote: r.note || '', resentAt: F.serverTimestamp(), resentBy: uid });
+        if (r.emailed) done++; else failed++;
+        if (/limit/i.test(r.note || '')) break;
+      } catch (err) {
+        failed++;
+        if (/limit/i.test(errorText(err))) break;
+      }
+    }
+  });
+  msg.className = failed ? 'form-msg' : 'form-msg ok';
+  msg.textContent = `${done} cop${done === 1 ? 'y' : 'ies'} emailed${failed ? `; ${failed} not sent (✉ Send next to each in Approved members, or try again tomorrow if the daily email limit was reached)` : ''}.`;
+  await loadMembers();
+}
+
 /* ---------- Members tab: the member portal agreement (3.13) ---------- */
 // 3.38: two agreements — members (owners, family, caretakers) and tenants. Each has its own current version in
 // settings/memberAgreement (version, tenantVersion); version numbers are shared, so each published text keeps its number.
@@ -5392,14 +5517,17 @@ async function loadMemberAgreementBox(appr) {
   const tenants = appr.filter(isTenant), others = appr.filter((p) => !isTenant(p));
   const accepted = (list) => list.filter((p) => agV(p) && Number(p.agreementVersion) === agV(p)).length;
   $('#ma-status').textContent = !v ? '· not published yet: members are not asked to accept anything'
-    : `· members: version ${v}${maCur.member?.publishedOn ? ` of ${dd(maCur.member.publishedOn)}` : ''}, accepted by ${accepted(others)} of ${others.length}`
+    : `· members: version ${v}${maCur.member?.publishedOn ? ` of ${dd(maCur.member.publishedOn)}` : ''}, accepted or applying: ${others.length} (${accepted(others)} with this version on record)`
       + ` · tenants: ${tv ? `version ${tv}${maCur.tenant?.publishedOn ? ` of ${dd(maCur.tenant.publishedOn)}` : ''}, accepted by ${accepted(tenants)} of ${tenants.length}` : `no tenant agreement yet (they accept the member agreement)`}`;
   $('#ma-which-note').textContent = maAud === 'tenant'
     ? (tv ? `Tenant agreement version ${tv} is in force. Publishing makes a new version that every approved tenant accepts at their next visit.` : 'Not published yet: until it is, tenants accept the member agreement. Once published, every approved tenant is asked to accept it at their next visit.')
     : 'Accepted by everyone who is not a tenant (and by tenants until a tenant agreement is published).';
+  const earlier = appr.filter((p) => !p.agreementId);
+  $('#ma-deemed-send').hidden = !v || !earlier.length || !canDo('members');
   $('#ma-pending').innerHTML = !v ? '<tr><td colspan="4" class="empty">Publish the agreement first.</td></tr>'
-    : appr.filter((p) => Number(p.agreementVersion) !== agV(p)).map((p) => `<tr><td>${esc(memberUnitLabel(p.unit))}</td><td>${esc(p.name)}${isTenant(p) ? '<span class="sub">Tenant</span>' : ''}</td><td>${esc(p.email)}</td>
-      <td>${p.agreementVersion ? `Version ${esc(p.agreementVersion)} only` : 'Not yet'}<span class="sub">needs version ${agV(p)} (${isTenant(p) && tv ? 'tenant' : 'member'} agreement)</span></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Everyone approved has accepted their current agreement.</td></tr>';
+    : earlier.map((p) => `<tr><td>${esc(memberUnitsLabel(p))}</td><td>${esc(p.name)}${isTenant(p) ? '<span class="sub">Tenant</span>' : ''}</td><td>${esc(p.email)}</td>
+      <td>Applies (version ${agV(p)})<span class="sub">no copy sent yet${p.agreementVersion ? `; accepted version ${esc(p.agreementVersion)} on the portal earlier` : ''}</span></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Every approved member has a copy recorded.</td></tr>';
+  syncPublicAgreement().catch(() => {});
   const f = $('#ma-edit');
   if (!maFilled) { fillMaForm(maCurrent?.sections ? maCurrent : maDefault()); maFilled = true; }
   const committee = canDo('committee');
@@ -5428,7 +5556,7 @@ async function publishMemberAgreement(e) {
   const v = Math.max(Number(maSettings.version) || 0, Number(maSettings.tenantVersion) || 0) + 1;
   const tenant = maAud === 'tenant';
   if (tenant && !Number(maSettings.version)) return setMsg(f, 'Publish the member agreement first; the tenant agreement is published after it.');
-  if (!confirm(`Publish the ${tenant ? 'tenant' : 'member'} agreement as version ${v}? Every approved ${tenant ? 'tenant' : 'member'}${tenant ? '' : ' (and every tenant, if no tenant agreement is published)'} will be asked to accept it at their next visit, and a copy of each acceptance will be saved and emailed.`)) return;
+  if (!confirm(`Publish the ${tenant ? 'tenant' : 'member'} agreement as version ${v}? From now on, ${tenant ? 'tenants' : 'members'} who register accept version ${v} with the registration tick; a copy is emailed to each when approved. Members already registered are not asked again.`)) return;
   const { F, db } = fb;
   await busy($('#ma-publish'), async () => {
     try {
@@ -5438,7 +5566,7 @@ async function publishMemberAgreement(e) {
         : { version: v, title: ag.title, publishedAt: F.serverTimestamp(), publishedBy: uid }, { merge: true });
       await batch.commit();
       maFilled = false;
-      setMsg(f, `Version ${v} published.`, true);
+      setMsg(f, `Version ${v} published. New registrations accept it with the registration tick.`, true);
       await loadMembers();
     } catch (err) { setMsg(f, esc(errorText(err))); }
   });
@@ -5447,7 +5575,10 @@ let memberAgreementRecs = new Map();
 function agreementCell(p, v0, rec) {
   const v = v0 ? agV(p) : 0;
   if (!v) return '<span class="muted">—</span>';
-  if (Number(p.agreementVersion) !== v) return `<span class="ag-no">Not yet</span>${p.agreementVersion ? ` <span class="ag-line">(v${esc(p.agreementVersion)})</span>` : ''}`;
+  // 4.10.0: registered before the agreement was part of registration: it applies; a copy can be sent from the box above.
+  if (!p.agreementId) return `<span class="ag-line" title="Registered before the agreement was part of registration: it applies to them. Send a copy from Member and tenant agreements.">Applies · registered earlier</span>`;
+  if (Number(p.agreementVersion) !== v) return `<span class="ag-ok">✓ v${esc(p.agreementVersion)}</span>`;
+  if (p.agreementDeemed) return `<span class="ag-ok" title="Registered earlier: recorded as applying">✓ v${v} applies</span>${!rec ? '' : rec.emailed ? ' <span class="ag-mail ok" title="Copy emailed">✉</span>' : ` <span class="ag-mail no" title="Copy not emailed${rec.emailNote ? `: ${esc(rec.emailNote)}` : ' yet'}">✉ not sent</span>`}`;
   // 4.0.2: one short line; the button to email the copy again is with Edit in the last column
   const mail = !rec ? '' : rec.emailed ? ` <span class="ag-mail ok" title="Copy emailed${rec.resentAt ? ' again' : ''}">✉</span>`
     : ` <span class="ag-mail no" title="Copy not emailed${rec.emailNote ? `: ${esc(rec.emailNote)}` : ' yet'}">✉ not sent</span>`;
@@ -5456,7 +5587,7 @@ function agreementCell(p, v0, rec) {
 /** 4.0.2: the agreement copy button, shown with Edit. */
 function agreementSendBtn(p, v0, rec) {
   const v = v0 ? agV(p) : 0;
-  if (!v || Number(p.agreementVersion) !== v || !rec || !canDo('members')) return '';
+  if (!v || !p.agreementId || !rec || !canDo('members')) return '';
   return `<button class="btn btn-small" type="button" data-act="resend" data-uid="${esc(p.id)}" title="${rec.emailed ? 'Email the agreement copy again' : 'Send the agreement copy now'}">✉ ${rec.emailed ? 'Resend' : 'Send'}</button>`;
 }
 
@@ -5471,6 +5602,7 @@ async function checkAgreementMail(appr, v) {
   if (ver === -1) lines.push('The Society’s Google Drive isn’t connected, so accepted agreements can’t be saved or emailed. Connect it in Expenses → Set-up.');
   else if (ver === 0) lines.push('Couldn’t check the Google Drive script just now (no internet, or the script address has changed).');
   else if (ver < DRIVE_SCRIPT_NEEDED) lines.push(`The Google Drive script in use is version ${ver}; saving and emailing agreement copies needs version ${DRIVE_SCRIPT_NEEDED}. Paste the new Code.gs and appsscript.json into the script, run <em>setup</em> once and allow the email permission, then Deploy → Manage deployments → Edit → Version: New version → Deploy (keep the same web app address).`);
+  if (ver >= DRIVE_SCRIPT_NEEDED && ver < 28) lines.push(`The Google Drive script in use is version ${ver}; keeping the agreement accepted at registration and emailing it on approval needs version 28. Paste the new Code.gs into the script, then Deploy → Manage deployments → Edit → Version: New version → Deploy (same web app address).`);
   if (failed.length) lines.push(`${failed.length} accepted agreement${failed.length === 1 ? ' has' : 's have'} not been emailed yet: ${failed.map((p) => `${esc(memberUnitLabel(p.unit))} ${esc(p.name)}`).join(', ')}. ${ver >= DRIVE_SCRIPT_NEEDED ? 'Press <strong>✉ Send</strong> next to each one below.' : 'Once the script is updated, press <strong>✉ Send</strong> next to each one below.'}`);
   box.innerHTML = lines.map((l) => `<p>${l}</p>`).join('');
   box.hidden = !lines.length;

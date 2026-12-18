@@ -253,6 +253,8 @@
             <label class="reg-member">Flat number
               <select name="unit" id="register-unit" required><option value="">Choose your unit</option></select>
             </label>
+            <div class="reg-member reg-more" id="reg-more"></div>
+            <p class="reg-member small-note"><button class="btn-link" type="button" id="reg-more-add">+ Another unit with the same Gmail (a second flat, or a shop)</button></p>
             <label class="reg-member">You are
               <select name="relation" id="register-relation" required>
                 <option value="owner">Owner</option>
@@ -266,7 +268,8 @@
             <label>Mobile number
               <span class="input-prefix"><span>+91</span><input type="tel" name="mobile" inputmode="numeric" autocomplete="tel-national" placeholder="98XXXXXXXX" maxlength="10" required></span>
             </label>
-            <label class="check"><input type="checkbox" name="declare" required> The details above are true. I understand the committee checks them before giving access.</label>
+            <label class="check"><input type="checkbox" name="declare" required> <span id="reg-declare-text">The details above are true. I understand the committee checks them before giving access.</span></label>
+            <p class="small-note reg-member" id="reg-ag-note" hidden></p>
             <h3 class="reg-step" id="reg-step3"><span>3</span> Confirm with your Gmail</h3>
             <p class="muted small-note" id="reg-gmail-note">Google asks you to choose your Gmail. That Gmail becomes your login: no new password to remember.</p>
             <p class="form-msg" role="alert" aria-live="polite"></p>
@@ -305,6 +308,7 @@
           <div class="account-head">
             <div>
               <h2 id="account-unit"></h2>
+              <label class="unit-switch" id="unit-switch" hidden>Unit <select id="unit-switch-sel"></select></label>
               <p id="account-name" class="muted"></p>
               <p id="account-email" class="muted small-note"></p>
             </div>
@@ -362,6 +366,15 @@
             <h3 class="mt-sm" id="my-docs-title">My unit’s documents</h3>
             <p class="muted">Upload your unit’s documents here, then hand over a self-attested physical copy at the Society’s office. The committee records the copy it receives and gives you an acknowledgment number, shown below. Files are kept in the Society’s records for your unit.</p>
             <p id="my-agreement" class="small-note"></p>
+            <details class="more-units" id="more-units" hidden>
+              <summary>Another unit with this Gmail (a second flat, or a shop)</summary>
+              <form class="form" id="more-units-form" novalidate>
+                <p class="small-note" id="more-units-note"></p>
+                <label>Unit<select name="unit" id="more-units-sel"></select></label>
+                <p class="form-msg" role="alert"></p>
+                <div class="form-actions"><button class="btn btn-primary" type="submit">Ask the committee</button></div>
+              </form>
+            </details>
             <div class="doc-add" id="md-add">
               <button class="btn" type="button" data-md-add="ownership">Sale deed / Index II</button>
               <button class="btn" type="button" data-md-add="rental">Rental agreement</button>
@@ -526,5 +539,10 @@
   <script type="module" src="assets/js/app.js"></script>
   <script type="module" src="assets/js/member.js"></script>
   <script type="module" src="assets/js/librarypage.js"></script>
+  <!-- 4.10.0: the member portal agreement, read before ticking the registration box -->
+  <dialog id="reg-ag-dialog" class="ag-read-dialog">
+    <article class="agreement-doc" id="reg-ag-doc" tabindex="0"></article>
+    <div class="form-actions"><button class="btn btn-primary" type="button" id="reg-ag-close">Close</button></div>
+  </dialog>
 </body>
 </html>

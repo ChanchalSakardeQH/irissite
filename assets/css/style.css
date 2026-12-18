@@ -585,3 +585,14 @@ select.month-pick { min-width: 11rem; }
 .reg-v-scanned { color: var(--ok, #2e7d32); }
 .reg-vgroup { margin-top: 1rem; break-inside: avoid; }
 .reg-entries .sub, .reg-table .sub { display: block; font-size: .8rem; color: var(--muted, inherit); }
+
+/* 4.10.0: reading the agreement before registering; more than one unit */
+.ag-read-dialog { max-width: 760px; width: calc(100% - 2rem); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.2rem; }
+.ag-read-dialog::backdrop { background: rgba(0,0,0,.45); }
+.ag-read-dialog .agreement-doc { max-height: 70vh; }
+.reg-more .reg-more-row { display: flex; gap: .5rem; align-items: end; margin-top: .5rem; }
+.reg-more .reg-more-row label { flex: 1; margin: 0; }
+.unit-switch { display: inline-flex; gap: .4rem; align-items: center; font-size: .92rem; margin: .2rem 0 .4rem; }
+.unit-switch select { width: auto; }
+.more-units { margin: .8rem 0; border: 1px solid var(--line); border-radius: var(--radius); padding: .5rem .9rem; background: var(--surface); }
+.more-units summary { cursor: pointer; font-weight: 600; }

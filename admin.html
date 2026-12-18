@@ -1139,8 +1139,11 @@
           <div class="form-actions"><button class="btn btn-primary" type="button" id="mc-insert">Put the undertaking into the text</button> <button class="btn" type="button" id="mc-cancel">Close</button></div>
         </fieldset>
         <article class="agreement-doc" id="ma-preview-doc" hidden></article>
-        <h3 class="mt-sm">Not accepted yet</h3>
-        <div class="table-scroll"><table><thead><tr><th>Unit</th><th>Name</th><th>Email</th><th>Accepted</th></tr></thead><tbody id="ma-pending"></tbody></table></div>
+        <h3 class="mt-sm">Registered before the agreement was part of registration</h3>
+        <p class="small-note">From 4.10.0 the registration tick is the acceptance: new members are not asked again after approval, and their copy is emailed to them and to the Society when you approve. Members registered earlier are taken as accepted (the agreement applies to them; they can read it under <em>My unit’s documents</em>). Send them a copy when you wish: a PDF marked “applies to” is saved in the unit’s Agreements folder and emailed to the member, with a copy to the Society.</p>
+        <div class="form-actions"><button class="btn" type="button" id="ma-deemed-send">Send copies to these members</button></div>
+        <p class="form-msg" id="ma-deemed-msg" role="status" aria-live="polite"></p>
+        <div class="table-scroll"><table><thead><tr><th>Unit</th><th>Name</th><th>Email</th><th>Agreement</th></tr></thead><tbody id="ma-pending"></tbody></table></div>
       </details>
       <!-- 3.40: every acceptance, kept for good, with the archive to download -->
       <details class="callout ag-archive" id="ag-box" data-perm="committee">
@@ -1278,6 +1281,8 @@
           <p class="muted small-note" id="member-dialog-sub"></p>
           <label>Name<input name="name" required maxlength="120"></label>
           <label>Unit<select name="unit" id="md-unit"></select></label>
+          <label>More units with this Gmail <span class="muted">(a second flat, or a shop; e.g. C 402, S 05)</span><input name="moreUnits" id="md-more" maxlength="120" autocomplete="off"></label>
+          <p class="small-note" id="md-ask" hidden></p>
           <label>Relation to the unit<select name="relation">
             <option value="owner">Owner</option><option value="jointOwner">Joint owner</option><option value="family">Family member of the owner</option>
             <option value="tenant">Tenant</option><option value="caretaker">Caretaker / agent</option></select></label>
@@ -2213,7 +2218,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.9.0</p>
+    <p class="muted mt" id="version-note">Software version 4.10.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

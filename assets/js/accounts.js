@@ -225,7 +225,7 @@ export async function makeDraftRun(fb, { monthKey, billDate, dueDate, extras = [
   assertOpen(settings, billDate);
   const { rows, already } = await computeMonth(fb, { monthKey, billDate, extras, settings });
   const prev = await F.getDocs(F.query(F.collection(db, 'billRuns'), F.where('month', '==', monthKey)));
-  const version = prev.docs.reduce((m, d) => Math.max(m, Number(d.data().version) || 0), 0) + 1;
+  const version = prev.docs.filter((d) => d.data().kind !== 'demand').reduce((m, d) => Math.max(m, Number(d.data().version) || 0), 0) + 1;
   const runRef = F.doc(F.collection(db, 'billRuns'));
   const bounds = monthBounds(monthKey);
   await F.setDoc(runRef, {

@@ -444,7 +444,9 @@ export function extrasForUnit(prepared, unit) {
  */
 export function computeBill({ unit, settings, monthKey, extras = [], liftExpenses = [], ctx }) {
   const arrears = round(unit.balance);
-  const mr = monthInterestRate(settings, monthKey);
+  // 4.12.0: the committee may keep penal interest off the monthly bills (settings.monthlyInterest === false) and only
+  // warn the large defaulters on demand bills.
+  const mr = settings?.monthlyInterest === false ? { rate: 0, text: '' } : monthInterestRate(settings, monthKey);
   const base = Math.max(0, arrears - Math.max(0, round(unit.interestDue)));
   const monthly = mr.rate > 0 && base > 0 ? round((base * mr.rate) / 100 / 12) : 0;
 

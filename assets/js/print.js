@@ -12,6 +12,7 @@ import { loadExplainData, explainHTML, ledgerHTML } from './billexplain.js';
 import { checkSitePause } from './sitepause.js';
 import { noticePages } from './notices.js';
 import { loadAgreement, signedAgreementHTML, titleOf, KINDS } from './agreementsarchive.js';
+import { demandBillHTML, demandShareText } from './demandbills.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -63,6 +64,22 @@ async function main() {
     ledgerToggle(withLedger);
     title = `Bill ${s.data().billNo}`;
     document.title = `${title} – ${s.data().unit}`;
+  } else if (params.get('demand') || params.get('demandrun')) {
+    // 4.12.0: a demand bill (…?demand=<id>), or every demand bill of a published run (…?demandrun=<runId>, committee)
+    let list = [];
+    if (params.get('demand')) {
+      const s = await F.getDoc(F.doc(db, 'demandBills', params.get('demand')));
+      if (!s.exists()) throw new Error('Demand bill not found.');
+      list = [s.data()];
+    } else {
+      const s = await F.getDocs(F.query(F.collection(db, 'demandBills'), F.where('runId', '==', params.get('demandrun'))));
+      list = s.docs.map((d) => d.data()).sort((a, b) => String(a.billNo).localeCompare(String(b.billNo)));
+      if (!list.length) throw new Error('No demand bills published for this draft.');
+    }
+    html = list.map((d) => demandBillHTML(d, site, head(site))).join('');
+    title = list.length === 1 ? `Demand bill ${list[0].billNo}` : `${list.length} demand bills`;
+    document.title = list.length === 1 ? `${title} – ${list[0].unit}` : `Demand bills ${ddmmyyyy(list[0].billDate)}`;
+    if (list.length === 1) { const share = $('#tb-share'); share.href = `https://wa.me/?text=${encodeURIComponent(demandShareText(list[0], site))}`; share.hidden = false; }
   } else if (params.get('notice')) {
     // 3.28: demand / recovery notices: for each unit the notice (Marathi, English), its bill and the calculation.
     const s = await F.getDoc(F.doc(db, 'noticeRuns', params.get('notice')));

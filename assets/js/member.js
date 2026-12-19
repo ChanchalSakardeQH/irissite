@@ -1087,7 +1087,13 @@ async function loadAccount() {
     <div><dt>Builder pending maintenance (₹)</dt><dd>${unit?.bpm ? fmt(unit.bpm) : '—'}</dd></div>`;
 
   const bills = billSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => b.month.localeCompare(a.month));
-  $('#account-bills').innerHTML = bills.map((b) => `<tr>
+  // 4.12.0: demand bills from the committee (dues, and the penal interest that will be charged if not paid)
+  const dSnap = await F.getDocs(F.query(F.collection(db, 'demandBills'), F.where('unitId', '==', unitId))).catch(() => ({ docs: [] }));
+  const demands = dSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.billDate).localeCompare(String(a.billDate)));
+  $('#account-bills').innerHTML = demands.map((d) => `<tr class="demand-row">
+    <td>${esc(d.billNo)}<span class="flag"> Demand bill</span></td><td>${ddmmyyyy(d.billDate)}</td><td>${ddmmyyyy(d.payBy)}</td>
+    <td class="num">${money(d.dues, { slash: false })}${d.interest?.total ? `<br><small class="flag">+ ₹${money(d.interest.total, { slash: false })} interest if not paid by ${ddmmyyyy(d.payBy)}</small>` : ''}</td>
+    <td><a href="print.html?demand=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">View / download</a></td></tr>`).join('') + bills.map((b) => `<tr>
     <td>${esc(b.billNo)}</td><td>${monthLabel(b.month)}</td><td>${ddmmyyyy(b.dueDate)}</td>
     <td class="num">${money(b.total, { slash: false })}</td>
     <td><a href="print.html?bill=${encodeURIComponent(b.id)}" target="_blank" rel="noopener">View / download</a></td></tr>`).join('')

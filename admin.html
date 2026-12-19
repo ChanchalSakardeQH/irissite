@@ -131,6 +131,31 @@
         </div>
       </form>
 
+      <!-- 4.12.0: demand bills for chosen units (large defaulters), with the penal interest shown as a warning -->
+      <details class="callout mt" id="db-box" data-perm="generateBills">
+        <summary><strong>Demand bills for chosen units</strong> — large dues, with the penal interest that will be charged if not paid (a warning; nothing is added to their accounts)</summary>
+        <p class="small-note">For members who have not paid for a long time. Each chosen unit gets a <em>Demand bill</em>: the dues as on the bill date, the date to pay by, and the penal interest worked out month by month on the overdue balance at the rates in <em>Settings → Penal interest rate periods</em>, stated as the amount that <strong>will be charged if the dues are not paid by that date</strong>. Their balance does not change. The bills go through the same review as the monthly bills (Accountant, Treasurer, Chairman, the email to the Society, then the Website administrator publishes); members then see them in their account. A demand bill is a written demand for the Defaulters page.</p>
+        <p class="callout warn-note small-note">Use one rule for everyone it covers (e.g. all units owing at least the amount below, by a committee resolution), and the rates fixed by the General Body. Charging the interest later is a separate step (<em>Interest on past arrears</em>, below).</p>
+        <form id="db-form" class="form" novalidate>
+          <div class="cr-grid">
+            <label>Bill date<input type="date" name="billDate" required></label>
+            <label>Pay by<input type="date" name="payBy" required></label>
+            <label>Units with dues of at least (₹)<input type="number" name="min" min="1" step="1" value="100000"></label>
+            <label>Interest worked out from month<input type="month" name="from" required></label>
+            <label>Up to month<input type="month" name="to" required></label>
+          </div>
+          <label>Note for this version <span class="muted">(optional, e.g. “committee resolution of 14/12/2026, item 5”)</span><input type="text" name="note" maxlength="200"></label>
+          <p class="muted small-note" id="db-rates"></p>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn" type="button" id="db-list">List the units</button><span class="muted" id="db-progress"></span></div>
+          <div id="db-pick" hidden>
+            <div class="table-scroll"><table class="db-table"><thead><tr><th><input type="checkbox" id="db-all" checked aria-label="All"></th><th>Unit</th><th>Member</th><th class="num">Dues now (₹)</th><th class="num">Months overdue</th><th class="num">Interest if not paid (₹)</th></tr></thead><tbody id="db-units"></tbody></table></div>
+            <p class="small-note" id="db-sum"></p>
+            <div class="form-actions"><button class="btn btn-primary" type="submit" id="db-save">Make draft demand bills for review</button></div>
+          </div>
+        </form>
+      </details>
+
       <!-- 4.6.0: drafts waiting for approval, and every version on record -->
       <section class="br-box" id="br-box" data-need="view">
         <h2>Bills for review <span class="muted" id="br-count"></span></h2>
@@ -2230,6 +2255,8 @@
           <div class="table-scroll"><table class="ip-table"><thead><tr><th>From</th><th>Rate (% p.a.)</th><th>Authority / reference (shown to members)</th><th></th></tr></thead><tbody id="ip-rows"></tbody></table></div>
           <div class="form-actions"><button class="btn btn-small" type="button" id="ip-add">Add a rate period</button><button class="btn btn-small" type="button" id="ip-suggest">Fill in 12% from 18/07/2026 (MCS Rules 2026)</button></div>
           <p class="muted small-note" id="ip-summary"></p>
+          <label class="check"><input type="checkbox" name="monthlyInterest"> Charge this interest on every monthly bill (each unit with dues)</label>
+          <p class="muted small-note">Untick to keep interest off the monthly bills. The rates are then used only for <em>Demand bills</em> (Bills tab), which warn chosen defaulters of the interest that will be charged if they do not pay, and for <em>Interest on past arrears</em>.</p>
           <h3 class="mt-sm">Reference documents for members</h3>
           <p class="muted small-note">The notification, rule, article or resolution behind these rates. Kept in the Society’s Google Drive (<em>Reference documents › Interest on arrears</em>) and shown to signed-in members beside the interest explanation.</p>
           <ul class="rec-file-list" id="ir-list"></ul>
@@ -2252,7 +2279,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.11.0</p>
+    <p class="muted mt" id="version-note">Software version 4.12.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

@@ -195,3 +195,15 @@ body.no-ledger .sheet.ledger-sheet { display: none; }
 .agreement-sheet th, .agreement-sheet td { border: 1px solid #bbb; padding: 1mm 2mm; text-align: left; vertical-align: top; }
 .agreement-sheet th { width: 34%; background: #f3f3f3; }
 .agreement-sheet .ag-accept { border: 2px solid #333; padding: 2mm 4mm; margin-top: 5mm; break-inside: avoid; }
+
+/* 4.12.0: demand bill */
+.demand-bill .title { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: .2em; padding: 2mm; border-bottom: 2px solid var(--line); }
+.demand-bill .r-body { line-height: 1.9; }
+.db-warn { margin: 0 4mm 3mm; padding: 2.5mm 4mm; border: 2px solid #A11; border-radius: 2mm; background: #FFF5F5; font-size: 13px; line-height: 1.55;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.db-warn p { margin: 0 0 1.5mm; }
+.db-warn p:first-child { color: #A11; text-transform: uppercase; letter-spacing: .04em; }
+.db-months { width: calc(100% - 8mm); margin: 0 4mm 3mm; border-collapse: collapse; font-size: 11px; }
+.db-months th, .db-months td { border: 1px solid var(--line); padding: .6mm 2mm; text-align: left; }
+.db-months .num { text-align: right; }
+.db-months tfoot td { font-weight: 700; }

@@ -40,7 +40,7 @@ export function plusMonths(iso, n = 3) {
 const later = (a, b) => (a && b ? (a > b ? a : b) : a || b);
 
 /** Every written demand of each unit: { unitId: [{ kind, label, date, due, amount, at }] }. */
-export function demandsByUnit({ bills = [], runs = [], served = [] }) {
+export function demandsByUnit({ bills = [], runs = [], served = [], demandBills = [] }) {
   const out = {};
   const add = (unitId, d) => { if (unitId && d.amount > 0 && d.date) (out[unitId] ??= []).push(d); };
   for (const b of bills) {
@@ -55,6 +55,8 @@ export function demandsByUnit({ bills = [], runs = [], served = [] }) {
       add(u.unitId, { kind: 'notice', label: `${r.title || 'Demand notice'} (${u.regPost ? `Regd. post ${u.regPost}` : `outward ${ref}`})`, date: r.letterDate, due: addDays(r.letterDate, Number(r.days) || 0), amount: r2(u.amount) });
     }
   }
+  // 4.12.0: demand bills (the dues demanded; the interest warning is not a demand)
+  for (const d of demandBills) add(d.unitId, { kind: 'demand', label: `Demand bill ${d.billNo || ''}`.trim(), date: d.billDate, due: later(d.billDate, d.payBy), amount: r2(d.dues) });
   for (const s of served) {
     if (s.withdrawn) continue;
     for (const [unitId, v] of Object.entries(s.units || {})) {
@@ -123,16 +125,17 @@ export function initDefaulters(c) {
 async function load() {
   const { F, db } = ctx.fb;
   const units = ctx.units();
-  const [ledgers, billSnap, runSnap, srvSnap, admSnap] = await Promise.all([
+  const [ledgers, billSnap, runSnap, srvSnap, admSnap, dbSnap] = await Promise.all([
     loadAllLedgers(ctx.fb, units),
     F.getDocs(F.collection(db, 'bills')),
     F.getDocs(F.collection(db, 'noticeRuns')).catch(() => ({ docs: [] })),
     F.getDocs(F.collection(db, 'demandsServed')).catch(() => ({ docs: [] })),
-    F.getDocs(F.collection(db, 'admins')).catch(() => ({ docs: [] }))
+    F.getDocs(F.collection(db, 'admins')).catch(() => ({ docs: [] })),
+    F.getDocs(F.collection(db, 'demandBills')).catch(() => ({ docs: [] }))
   ]);
   admins = admSnap.docs.map((d) => ({ uid: d.id, ...d.data() }));
   const served = srvSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  data = { units, ledgers, served, demands: demandsByUnit({ bills: billSnap.docs.map((d) => d.data()), runs: runSnap.docs.map((d) => ({ id: d.id, ...d.data() })), served }) };
+  data = { units, ledgers, served, demands: demandsByUnit({ bills: billSnap.docs.map((d) => d.data()), runs: runSnap.docs.map((d) => ({ id: d.id, ...d.data() })), served, demandBills: dbSnap.docs.map((d) => d.data()) }) };
   return data;
 }
 
@@ -281,13 +284,14 @@ async function withdrawServed(id, btn) {
 /** One unit's status today (for the committee page): loads only that unit. */
 export async function unitStatusNow(fb, unitId) {
   const { F, db } = fb;
-  const [led, bills, runs, srv] = await Promise.all([
+  const [led, bills, runs, srv, dbs] = await Promise.all([
     F.getDocs(F.collection(db, 'units', unitId, 'ledger')),
     F.getDocs(F.query(F.collection(db, 'bills'), F.where('unitId', '==', unitId))),
     F.getDocs(F.collection(db, 'noticeRuns')).catch(() => ({ docs: [] })),
-    F.getDocs(F.collection(db, 'demandsServed')).catch(() => ({ docs: [] }))
+    F.getDocs(F.collection(db, 'demandsServed')).catch(() => ({ docs: [] })),
+    F.getDocs(F.query(F.collection(db, 'demandBills'), F.where('unitId', '==', unitId))).catch(() => ({ docs: [] }))
   ]);
   const ledger = led.docs.map((d) => d.data()).sort((a, b) => a.date.localeCompare(b.date) || secs(a.createdAt) - secs(b.createdAt));
-  const demands = demandsByUnit({ bills: bills.docs.map((d) => d.data()), runs: runs.docs.map((d) => d.data()), served: srv.docs.map((d) => d.data()) });
+  const demands = demandsByUnit({ bills: bills.docs.map((d) => d.data()), runs: runs.docs.map((d) => d.data()), served: srv.docs.map((d) => d.data()), demandBills: dbs.docs.map((d) => d.data()) });
   return statusOf(demands[unitId], ledger, todayIST());
 }

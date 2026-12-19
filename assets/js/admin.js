@@ -6,7 +6,7 @@ import { loadMyAgreements, loadArchive, buildArchive, accountState, istText as a
 import { setAuditActor, auditIn, auditNow, diffFields, ACTIONS, GROUPS, actionLabel, actionGroup, loadAudit, loadUnitAudit, undoneMap, fixFor, balanceMismatches, auditCsv as trailCsv, ms as auMs } from './audit.js';
 import { initExpenses, loadExpenses, openExpenseById, prefillExpense } from './expenses.js';
 import { initDefaulters, loadDefaulters, unitStatusNow } from './defaulters.js';
-import { initBillRuns, loadBillRuns, makeDraft } from './billruns.js';
+import { initBillRuns, loadBillRuns, makeDraft, billApproversNow, openBillRun } from './billruns.js';
 import { initBankBook, loadBankBook, linkReceipt } from './bankbook.js';
 import { guardedDelete, keepCopy, askReason } from './recycle.js';
 import { autoMonths } from './monthpick.js';
@@ -501,6 +501,7 @@ async function doWithdraw(e) {
 function wireBills() {
   wireWithdraw();
   wirePastInterest();
+  wireDemandBills();   // 4.12.0
   const form = $('#gen-form');
   form.extraCode.innerHTML += ONE_OFF.map((c) => `<option value="${c}">${LABEL[c]}</option>`).join('');
   form.extraBlock.innerHTML += dues.blocks.map((b) => `<option value="${b.id}">${esc(b.name)} only</option>`).join('');
@@ -558,6 +559,7 @@ async function loadBills() {
   if (canDo('view')) loadBillRuns().catch((err) => { $('#br-list').textContent = errorText(err); });
   await listBills($('#bills-month').value || monthOf(todayIST()));
   setupPastInterest().catch((err) => console.warn('past interest', err));
+  setupDemandBills();
   setupNotices().catch((err) => console.warn('notices', err)).then(() => setupCharges()).catch((err) => console.warn('charges', err));
 }
 
@@ -874,6 +876,95 @@ function wireNotices() {
   });
 }
 
+/* ---------------- 4.12.0: demand bills for chosen units (interest shown as a warning) ---------------- */
+let dbCands = [], dbParams = null;
+function setupDemandBills() {
+  const f = $('#db-form');
+  if (!f || $('#db-box').hidden) return;
+  const periods = interestPeriodsOf(billing);
+  $('#db-rates').innerHTML = periods.length
+    ? `Rates: ${periods.map((p) => `<strong>${p.rate}%</strong> simple p.a. from ${dd(p.from)}${p.to ? ` to ${dd(p.to)}` : ' onwards'}`).join('; ')}. Monthly bills: ${billing.monthlyInterest === false ? 'interest is <strong>not</strong> charged' : '<strong>interest is charged</strong> on every bill with dues (untick it in Settings → Penal interest to keep it off)'}.`
+    : '<span class="cr-overdue">No penal interest rates are set. Add the rate periods (fixed by the General Body) in Settings → Penal interest; untick “Charge this interest on every monthly bill” there to keep it off the monthly bills.</span>';
+  if (!f.billDate.value) {
+    f.billDate.value = todayIST();
+    f.payBy.value = addDays(todayIST(), Number(billing.dueDays) || 15);
+    const first = periods.find((p) => p.rate > 0);
+    f.from.value = first ? (first.from.endsWith('-01') ? first.from.slice(0, 7) : nextMonth(first.from.slice(0, 7))) : '';
+    f.to.value = addMonths(monthOf(todayIST()), -1);
+  }
+}
+function dbSum() {
+  const picked = $$('#db-units [data-db-u]:checked').map((x) => dbCands[Number(x.dataset.dbU)]);
+  $('#db-sum').textContent = `${picked.length} unit${picked.length === 1 ? '' : 's'}: dues ₹ ${fmt(picked.reduce((t, c) => t + c.dues, 0))}; interest if not paid ₹ ${fmt(picked.reduce((t, c) => t + c.interest.total, 0))} (not charged).`;
+  $('#db-save').disabled = !picked.length;
+  return picked;
+}
+async function dbList() {
+  const f = $('#db-form'), min = Number(f.min.value) || 1, from = f.from.value, to = f.to.value;
+  if (!f.billDate.value || !f.payBy.value) return setMsg(f, 'Give the bill date and the date to pay by.');
+  if (f.payBy.value < f.billDate.value) return setMsg(f, '“Pay by” is before the bill date.');
+  if (!from || !to || to < from) return setMsg(f, 'Choose the months for the interest (from, up to).');
+  if (to >= monthOf(f.billDate.value)) return setMsg(f, 'Work out the interest up to a month before the bill date.');
+  if (!interestPeriodsOf(billing).length) return setMsg(f, 'Set the penal interest rate periods in Settings first.');
+  setMsg(f, '');
+  $('#db-progress').textContent = 'Reading the ledgers…';
+  const scope = units.filter((u) => u.active !== false && round(u.balance) >= min);
+  const { byUnit } = await interestFor(scope, from, to);
+  dbCands = scope.map((u) => ({ u, dues: round(u.balance), interest: byUnit[u.id] }))
+    .sort((a, b) => b.dues - a.dues);
+  dbParams = { from, to, billDate: f.billDate.value, payBy: f.payBy.value, min, note: f.note.value.trim() };
+  $('#db-progress').textContent = '';
+  $('#db-units').innerHTML = dbCands.map((c, i) => `<tr><td><input type="checkbox" data-db-u="${i}" checked aria-label="${esc(c.u.unit)}"></td><td class="unit">${esc(c.u.unit)}</td><td>${esc(c.u.name || '')}</td>
+    <td class="num">${fmt(c.dues)}</td><td class="num">${c.interest.months.length}</td><td class="num">${fmt(c.interest.total)}</td></tr>`).join('')
+    || '<tr><td colspan="6" class="empty">No unit owes that much.</td></tr>';
+  $('#db-pick').hidden = false; $('#db-all').checked = true;
+  dbSum();
+}
+async function dbMakeDraft(e) {
+  e.preventDefault();
+  const f = $('#db-form'), picked = dbSum();
+  if (!picked.length || !dbParams) return;
+  const { F, db } = fb, p = dbParams, periods = interestPeriodsOf(billing);
+  await busy($('#db-save'), async () => {
+    try {
+      const month = monthOf(p.billDate);
+      const prev = await F.getDocs(F.query(F.collection(db, 'billRuns'), F.where('month', '==', month)));
+      const version = prev.docs.filter((d) => d.data().kind === 'demand').reduce((m, d) => Math.max(m, Number(d.data().version) || 0), 0) + 1;
+      const required = await billApproversNow();
+      const rows = picked.map((c) => ({ unitId: c.u.id, unit: c.u.unit, name: c.u.name || '', type: c.u.type || '', block: c.u.block || '',
+        arrears: c.dues, current: 0, total: c.dues, lines: [],
+        interest: { total: c.interest.total, from: p.from, to: p.to, byRate: Object.fromEntries(Object.entries(c.interest.byRate).map(([k, v]) => [String(k), v])), months: c.interest.months } }));
+      const totals = { units: rows.length, arrears: round(rows.reduce((t, r) => t + r.arrears, 0)), current: 0, total: round(rows.reduce((t, r) => t + r.total, 0)),
+        interest: round(rows.reduce((t, r) => t + r.interest.total, 0)) };
+      const runRef = F.doc(F.collection(db, 'billRuns'));
+      await F.setDoc(runRef, { kind: 'demand', month, version, status: 'draft', approvals: {}, required, billDate: p.billDate, dueDate: p.payBy,
+        interestFrom: p.from, interestTo: p.to, periods, minAmount: p.min, note: p.note.slice(0, 200), totals,
+        settings: { interestRatePA: billing.interestRatePA ?? null, monthlyInterest: billing.monthlyInterest !== false },
+        createdBy: uid, createdByName: me?.name || '', createdAt: F.serverTimestamp() });
+      for (let i = 0; i < rows.length; i += 400) {
+        const batch = F.writeBatch(db);
+        for (const r of rows.slice(i, i + 400)) batch.set(F.doc(db, 'billRuns', runRef.id, 'bills', r.unitId), r);
+        await batch.commit();
+      }
+      await auditNow(fb, { action: 'billrun.draft', refNo: month, count: rows.length,
+        detail: `Demand bills ${monthLabel(month)} version ${version}: ${rows.length} units owing ₹${fmt(totals.arrears)}; interest if not paid ₹${fmt(totals.interest)} (${monthLabel(p.from)}–${monthLabel(p.to)})${p.note ? ` (${p.note})` : ''}` }).catch(() => {});
+      $('#db-pick').hidden = true;
+      setMsg(f, `Draft made: ${rows.length} demand bills, version ${version}. It is in Bills for review below, for the approvals.`, true);
+      await loadBillRuns();
+      await openBillRun(runRef.id);
+    } catch (err) { setMsg(f, esc(errorText(err))); }
+  });
+}
+function wireDemandBills() {
+  const f = $('#db-form');
+  if (!f) return;
+  $('#db-list').addEventListener('click', (e) => busy(e.currentTarget, () => dbList().catch((err) => { $('#db-progress').textContent = ''; setMsg(f, esc(errorText(err))); })));
+  $('#db-units').addEventListener('change', dbSum);
+  $('#db-all').addEventListener('change', (e) => { $$('#db-units [data-db-u]').forEach((x) => (x.checked = e.target.checked)); dbSum(); });
+  f.addEventListener('submit', dbMakeDraft);
+  ['billDate', 'payBy', 'min', 'from', 'to'].forEach((k) => f[k].addEventListener('change', () => { $('#db-pick').hidden = true; }));
+}
+
 /* ---------------- Interest on past arrears (3.15) ---------------- */
 let piResult = null;
 const nextMonth = (m) => addMonths(m, 1);
@@ -900,6 +991,41 @@ async function setupPastInterest() {
   await renderPiRuns();
 }
 
+/**
+ * 3.15 / 4.12.0: simple interest on each unit's overdue balance, month by month (pastInterest), from the merged ledger
+ * (audited years, old receipts, Tally, these accounts). Months whose bill already charged interest, and months already
+ * covered by an interest calculation added to bills, are left out. Returns { byUnit: { unitId: result }, covered }.
+ */
+async function interestFor(scope, from, to) {
+  if (!auditCache.length) auditCache = await loadAuditYears(fb).catch(() => []);
+  const old = from < '2018-04' ? await allOldReceipts() : {};
+  const pre = from < '2018-04' ? Object.fromEntries(scope.map((u) => [u.id, preLedger(u.id, auditCache, old[u.id] || [])])) : {};
+  const [{ ledgers }, billSnap, adjSnap] = await Promise.all([
+    loadMergedLedgers(fb, scope, pre),
+    fb.F.getDocs(fb.F.collection(fb.db, 'bills')),
+    fb.F.getDocs(fb.F.collection(fb.db, 'billAdjustments'))
+  ]);
+  const billInterest = {}, billedMonths = {};
+  billSnap.docs.forEach((d) => {
+    const b = d.data(), i = (b.lines || []).filter((l) => l.code === 'interest').reduce((t, l) => t + (Number(l.amount) || 0), 0);
+    billInterest[d.id] = i;
+    if (i > 0) (billedMonths[b.unitId] ??= new Set()).add(b.month);
+  });
+  const covered = {};
+  adjSnap.docs.forEach((d) => {
+    const a = d.data();
+    if (a.status === 'cancelled' || a.status === 'reversed') return; // 3.41: taken off the bills: not covered any more
+    for (const m of a.months || []) (covered[a.unitId] ??= new Set()).add(m.month);
+  });
+  const byUnit = {};
+  for (const u of scope) {
+    const entries = (ledgers[u.id] || []).map((x) => ({ date: x.date, debit: x.debit, credit: x.credit, interest: x.kind === 'bill' && x.ref ? billInterest[x.ref] || 0 : 0 }));
+    const skip = new Set([...(billedMonths[u.id] || []), ...(covered[u.id] || [])]);
+    byUnit[u.id] = pastInterest(entries, billing, { fromMonth: from, toMonth: to, skip });
+  }
+  return { byUnit, covered };
+}
+
 async function calcPastInterest(e) {
   e.preventDefault();
   const f = e.currentTarget, from = f.from.value, to = f.to.value, billMonth = f.billMonth.value, min = Number(f.min.value) || 0;
@@ -911,33 +1037,11 @@ async function calcPastInterest(e) {
   await busy($('button[type=submit]', f), async () => {
     try {
       $('#pi-progress').textContent = 'Reading the ledgers…';
-      if (!auditCache.length) auditCache = await loadAuditYears(fb).catch(() => []);
       const scope = units.filter((u) => u.active !== false && (!f.block.value || u.block === f.block.value));
-      const old = from < '2018-04' ? await allOldReceipts() : {};
-      const pre = from < '2018-04' ? Object.fromEntries(scope.map((u) => [u.id, preLedger(u.id, auditCache, old[u.id] || [])])) : {};
-      const [{ ledgers }, billSnap, adjSnap] = await Promise.all([
-        loadMergedLedgers(fb, scope, pre),
-        fb.F.getDocs(fb.F.collection(fb.db, 'bills')),
-        fb.F.getDocs(fb.F.collection(fb.db, 'billAdjustments'))
-      ]);
-      // Interest each bill already charged (by bill id), and months already covered by an earlier calculation.
-      const billInterest = {}, billedMonths = {};
-      billSnap.docs.forEach((d) => {
-        const b = d.data(), i = (b.lines || []).filter((l) => l.code === 'interest').reduce((t, l) => t + (Number(l.amount) || 0), 0);
-        billInterest[d.id] = i;
-        if (i > 0) (billedMonths[b.unitId] ??= new Set()).add(b.month);
-      });
-      const covered = {};
-      adjSnap.docs.forEach((d) => {
-        const a = d.data();
-        if (a.status === 'cancelled' || a.status === 'reversed') return; // 3.41: taken off the bills: not covered any more
-        for (const m of a.months || []) (covered[a.unitId] ??= new Set()).add(m.month);
-      });
+      const { byUnit, covered } = await interestFor(scope, from, to);
       const rows = [], periods = interestPeriodsOf(billing);
       for (const u of scope) {
-        const entries = (ledgers[u.id] || []).map((x) => ({ date: x.date, debit: x.debit, credit: x.credit, interest: x.kind === 'bill' && x.ref ? billInterest[x.ref] || 0 : 0 }));
-        const skip = new Set([...(billedMonths[u.id] || []), ...(covered[u.id] || [])]);
-        const r = pastInterest(entries, billing, { fromMonth: from, toMonth: to, skip });
+        const r = byUnit[u.id];
         if (r.total >= Math.max(min, 1)) rows.push({ u, ...r, high: Math.max(...r.months.map((x) => x.base)) });
       }
       rows.sort((a, b) => b.total - a.total);
@@ -4405,6 +4509,7 @@ async function loadSettings() {
   renderIp();
   renderInterestRefs();
   bf.dueDays.value = billing.dueDays ?? 15;
+  bf.monthlyInterest.checked = billing.monthlyInterest !== false;
   bf.chargesBasis.value = site.chargesBasis ?? DEFAULT_SITE.chargesBasis;
   $('#society-fields').innerHTML = SOCIETY_FIELDS.map(([k, label]) => {
     const [a, b] = k.split('.');
@@ -4614,7 +4719,8 @@ function wireSettings() {
     const patch = {
       categories: draftCats, interestRatePA, interestPeriods, dueDays: round(num('dueDays', 15)) || 15,
       liftBilling: fd.get('liftBilling'), liftBillMonth: Number(fd.get('liftBillMonth')),
-      sinkingPct: num('sinkingPct', 0.25), repairsPct: num('repairsPct', 0.75), nonOccupancyPct: num('nonOccupancyPct', 10)
+      sinkingPct: num('sinkingPct', 0.25), repairsPct: num('repairsPct', 0.75), nonOccupancyPct: num('nonOccupancyPct', 10),
+      monthlyInterest: fd.get('monthlyInterest') === 'on'   // 4.12.0
     };
     await busy($('button[type=submit]', bf), async () => {
       try {

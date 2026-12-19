@@ -354,11 +354,45 @@
         <h2>Receipt register</h2>
         <div class="form-actions">
           <label class="inline-label">Month<input type="month" id="pay-month"></label>
+          <label class="inline-label">Show<select id="pay-show"><option value="">All receipts</option><option value="member">Reported by members</option><option value="team">Entered by the committee</option></select></label>
           <button class="btn" type="button" id="pay-csv">Download CSV</button>
+          <button class="btn" type="button" id="pay-tally" data-perm="view">For Tally (XML)</button>
+          <label class="btn file-btn" data-perm="view">Compare with Tally…<input type="file" id="pay-tally-file" accept=".xml,.json,text/xml,application/json" hidden></label>
         </div>
       </div>
+      <p class="small-note">Every receipt here is already in the unit’s account: saving a payment (or verifying one a member reported) makes the receipt, reduces the unit’s balance and adds it to the unit’s ledger at once. A payment a member reports changes nothing until it is verified. Cancelling a receipt reverses it.</p>
+
+      <details class="callout" id="pay-year">
+        <summary><strong>Month by month</strong> <span class="muted" id="pay-year-note"></span></summary>
+        <div class="filter-row"><label>Year<select id="pay-fy"></select></label></div>
+        <div class="table-scroll"><table class="pay-year-table">
+          <thead><tr><th>Month</th><th class="num">Receipts</th><th class="num">Reported by members (₹)</th><th class="num">Entered by the committee (₹)</th><th class="num">Cancelled</th><th class="num">Total received (₹)</th></tr></thead>
+          <tbody id="pay-year-rows"></tbody><tfoot id="pay-year-foot"></tfoot>
+        </table></div>
+        <p class="small-note">Choose a month to see its receipts below.</p>
+      </details>
+
+      <details class="callout" id="tally-pay" data-perm="view">
+        <summary><strong>Tally</strong> <span class="muted">ledger names for the import file</span></summary>
+        <p class="small-note"><strong>For Tally (XML)</strong> makes the month’s receipts as Tally <em>Receipt</em> vouchers (member’s ledger credited, bank ledger debited; voucher no. = receipt no.). In Tally: Gateway of Tally → Import → Transactions (Vouchers) → choose the file. Import each month once. The ledgers must exist in Tally with exactly these names.
+          <strong>Compare with Tally…</strong> reads a Tally export of the same period (Day Book → Export → XML, or the accountant’s tally-export JSON) and lists receipts that are only on the website or only in Tally.</p>
+        <form id="tally-pay-form" class="form" novalidate>
+          <div class="form-grid">
+            <label>Bank ledger in Tally<input name="bankLedger" list="tally-bank-list" maxlength="120" placeholder="e.g. IDBI Bank A/c"></label>
+            <label>Voucher type<input name="voucherType" maxlength="60" placeholder="Receipt"></label>
+            <label>Company name in Tally <span class="muted">(optional)</span><input name="company" maxlength="120"></label>
+          </div>
+          <datalist id="tally-bank-list"></datalist>
+          <p class="small-note" id="tally-pay-note"></p>
+          <div class="table-scroll"><table><thead><tr><th>Unit</th><th>Member ledger in Tally</th></tr></thead><tbody id="tally-pay-rows"></tbody></table></div>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit" data-perm="recordPayments">Save the ledger names</button></div>
+        </form>
+      </details>
+      <div id="tally-compare" hidden></div>
+
       <div class="table-scroll"><table>
-        <thead><tr><th>Date</th><th>Receipt no.</th><th>Unit</th><th>Name</th><th>Mode / ref.</th><th class="num">Amount (₹)</th><th></th></tr></thead>
+        <thead><tr><th>Date</th><th>Receipt no.</th><th>Unit</th><th>Name</th><th>Mode / ref.</th><th>Entered by</th><th class="num">Amount (₹)</th><th></th></tr></thead>
         <tbody id="pay-rows"></tbody>
         <tfoot id="pay-foot"></tfoot>
       </table></div>
@@ -2218,7 +2252,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.10.0</p>
+    <p class="muted mt" id="version-note">Software version 4.11.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

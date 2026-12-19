@@ -627,3 +627,10 @@ tr.br-diff td { background: color-mix(in srgb, var(--warn, #c98a00) 10%, transpa
 .lm-grid tr.lm-done td { color: var(--muted, #666); }
 .lm-grid input[type=text] { max-width: 8rem; }
 .la-short { padding: .5rem .75rem; border-left: 4px solid var(--danger, #a52a2a); background: color-mix(in srgb, var(--danger, #a52a2a) 7%, transparent); }
+
+/* 4.11.0: receipts month by month; Tally ledger names */
+.pay-year-table tr.clickable { cursor: pointer; }
+.pay-year-table tr.clickable:hover td { background: var(--surface-2, #f3f5fa); }
+#tally-pay-rows input { width: 100%; min-width: 16rem; }
+#tally-pay-rows input.warn { border-color: #C98A00; background: #FFF8E6; }
+#tally-compare h4 { margin: .8rem 0 .3rem; }

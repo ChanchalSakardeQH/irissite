@@ -19,8 +19,9 @@ import {
   loadLiftExpenses, addLiftExpense, deleteLiftExpense, unitsServedBy, saveUnitMeasurements, addUnit, publicDuesNeedMasking,
   loadAllLedgers, fyStatement, fyBills, fyPayments, closeFinancialYear, reopenFinancialYear,
   importTallyHistory, mergeLedger, loadHistory, loadMergedLedgers, TAKEOVER_DATE,
-  suggestMapping, historiesFromExport, saveTallyArchive, loadTallyArchive, fixBalanceToLedger, addChargeToBill, interestDueRecount, setInterestDue, planWithdraw, withdrawMonth
+  suggestMapping, historiesFromExport, saveTallyArchive, loadTallyArchive, fixBalanceToLedger, unitIdFromLedger, addChargeToBill, interestDueRecount, setInterestDue, planWithdraw, withdrawMonth
 } from './accounts.js';
+import { tallyReceiptsXml, readTallyExport, decodeTallyBytes, tallyUnitReceipts, compareReceipts } from './tallyreceipts.js';
 import {
   listArchive, uploadArchiveDoc, openArchiveDoc, archiveBlob, deleteArchiveDoc, ARCHIVE_CATEGORIES,
   loadAuditYears, importAuditedAccounts, auditedBalancesFor, memberNamesFor, namePeriods,
@@ -1248,10 +1249,13 @@ function renderRevisedBills(month, bills) {
 }
 
 /* ---------------- payments ---------------- */
+// 4.11.0: the Society never accepts cash: new receipts are for bank payments only (old cash receipts still show as made).
+// A member's cash deposited at the Society's bank counter is a bank receipt ("Bank deposit").
+const RECEIPT_MODES = [...PAYMENT_MODES.filter((m) => m !== 'Cash'), 'Bank deposit'];
 
 function wirePayments() {
   const form = $('#pay-form');
-  $('#pay-mode').innerHTML = PAYMENT_MODES.map((m) => `<option>${m}</option>`).join('');
+  $('#pay-mode').innerHTML = RECEIPT_MODES.map((m) => `<option>${m}</option>`).join('');
   form.date.value = todayIST();
 
   $('#pay-unit').addEventListener('change', async (e) => {
@@ -1310,11 +1314,159 @@ function wirePayments() {
   });
 
   $('#pay-csv').addEventListener('click', () => {
-    const rows = lastPayments.map((p) => [p.date, p.receiptNo, p.unit, p.name, p.mode, p.reference, p.bank, p.billNo, p.amount, p.status, p.balanceAfter]);
-    const head = ['Date', 'Receipt No', 'Unit', 'Name', 'Mode', 'Reference', 'Bank', 'Bill No', 'Amount', 'Status', 'Balance After'];
+    const rows = shownPayments().map((p) => [p.date, p.receiptNo, p.unit, p.name, p.mode, p.reference, p.bank, p.billNo, p.amount, p.status, p.balanceAfter, enteredBy(p)]);
+    const head = ['Date', 'Receipt No', 'Unit', 'Name', 'Mode', 'Reference', 'Bank', 'Bill No', 'Amount', 'Status', 'Balance After', 'Entered by'];
     const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
     saveBlob(new Blob(['\ufeff' + csv], { type: 'text/csv' }), `receipts-${$('#pay-month').value}.csv`).catch((err) => alert(errorText(err)));
   });
+  // 4.11.0: who entered each receipt; month by month; Tally
+  $('#pay-show').addEventListener('change', renderPayments);
+  $('#pay-year').addEventListener('toggle', () => { if ($('#pay-year').open) loadPayYear().catch((err) => { $('#pay-year-rows').innerHTML = `<tr><td colspan="6" class="empty">${esc(errorText(err))}</td></tr>`; }); });
+  $('#pay-fy').addEventListener('change', () => loadPayYear().catch((err) => alert(errorText(err))));
+  $('#pay-year-rows').addEventListener('click', (e) => {
+    const r = e.target.closest('[data-month]');
+    if (!r) return;
+    $('#pay-month').value = r.dataset.month;
+    listPayments(r.dataset.month).then(() => $('#pay-rows').closest('.table-scroll').scrollIntoView({ behavior: 'smooth', block: 'start' })).catch((err) => alert(errorText(err)));
+  });
+  $('#tally-pay').addEventListener('toggle', () => { if ($('#tally-pay').open) renderTallyPay().catch((err) => console.warn('tally', err)); });
+  $('#tally-pay-form').addEventListener('submit', saveTallyPay);
+  $('#pay-tally').addEventListener('click', () => downloadTallyXml().catch((err) => alert(errorText(err))));
+  $('#pay-tally-file').addEventListener('change', (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (file) compareWithTally(file).catch((err) => { $('#tally-compare').hidden = false; $('#tally-compare').innerHTML = `<p class="form-msg">${esc(errorText(err))}</p>`; });
+  });
+}
+
+/* ---------- 4.11.0: who entered a receipt ---------- */
+let staffNameMap = null;
+async function staffNames() {
+  if (staffNameMap) return staffNameMap;
+  const { F, db } = fb;
+  const snap = await F.getDocs(F.collection(db, 'admins')).catch(() => ({ docs: [] }));
+  staffNameMap = Object.fromEntries(snap.docs.map((d) => [d.id, d.data().name || d.data().role || 'Committee']));
+  return staffNameMap;
+}
+const byMember = (p) => Boolean(p.claimId);
+function enteredBy(p) {
+  const who = staffNameMap?.[p.createdBy] || (p.createdBy === uid ? 'you' : 'the committee');
+  return byMember(p) ? `Reported by the member; verified by ${who}` : who;
+}
+function shownPayments() {
+  const show = $('#pay-show').value;
+  return lastPayments.filter((p) => !show || (show === 'member' ? byMember(p) : !byMember(p)));
+}
+
+/* ---------- 4.11.0: month by month ---------- */
+async function loadPayYear() {
+  const sel = $('#pay-fy');
+  if (!sel.options.length) {
+    sel.innerHTML = fyList(addDays(todayIST(), -6 * 366), todayIST()).map((fy) => `<option>${fy}</option>`).join('');
+    sel.value = financialYear($('#pay-month').value ? `${$('#pay-month').value}-01` : todayIST());
+  }
+  const fy = sel.value, { from, to, months } = fyBounds(fy), { F, db } = fb;
+  $('#pay-year-rows').innerHTML = '<tr><td colspan="6" class="empty">Loading…</td></tr>';
+  const snap = await F.getDocs(F.query(F.collection(db, 'payments'), F.where('date', '>=', from), F.where('date', '<=', to), F.orderBy('date')));
+  const all = snap.docs.map((d) => d.data());
+  const sum = (l) => l.reduce((a, p) => a + p.amount, 0);
+  let tot = { n: 0, m: 0, c: 0, x: 0, t: 0 };
+  const rows = months.filter((m) => m <= monthOf(todayIST())).map((m) => {
+    const l = all.filter((p) => p.date.startsWith(m)), ok = l.filter((p) => p.status !== 'cancelled');
+    const r = { n: ok.length, m: sum(ok.filter(byMember)), c: sum(ok.filter((p) => !byMember(p))), x: l.length - ok.length, t: sum(ok) };
+    Object.keys(tot).forEach((k) => { tot[k] += r[k]; });
+    return `<tr class="clickable" data-month="${m}"><td><button class="btn-link" type="button">${esc(monthLabel(m))}</button></td><td class="num">${r.n}</td><td class="num">${fmt(r.m)}</td><td class="num">${fmt(r.c)}</td><td class="num">${r.x || ''}</td><td class="num"><strong>${fmt(r.t)}</strong></td></tr>`;
+  });
+  $('#pay-year-rows').innerHTML = rows.join('') || '<tr><td colspan="6" class="empty">No months yet.</td></tr>';
+  $('#pay-year-foot').innerHTML = `<tr><td>Total ${esc(fy)}</td><td class="num">${tot.n}</td><td class="num">${fmt(tot.m)}</td><td class="num">${fmt(tot.c)}</td><td class="num">${tot.x || ''}</td><td class="num"><strong>${fmt(tot.t)}</strong></td></tr>`;
+  $('#pay-year-note').textContent = `· ${fy}: ₹ ${fmt(tot.t)} in ${tot.n} receipts`;
+}
+
+/* ---------- 4.11.0: Tally (import file of receipts; compare with a Tally export) ---------- */
+let tallyCfg = null, tallyMeta = null;
+async function loadTallyCfg() {
+  const { F, db } = fb;
+  if (!tallyCfg) tallyCfg = (await F.getDoc(F.doc(db, 'settings', 'tally')).catch(() => null))?.data?.() || {};
+  if (!tallyMeta) tallyMeta = (await F.getDoc(F.doc(db, 'tallyArchive', 'meta')).catch(() => null))?.data?.() || { ledgers: [] };
+  return tallyCfg;
+}
+/** The unit's ledger in the Tally books saved here (the one still in use, if there are several). */
+function archiveLedgerFor(unitId) {
+  const l = (tallyMeta?.ledgers || []).filter((x) => unitIdFromLedger(x.name) === unitId);
+  return (l.filter((x) => Number(x.closing || 0) !== 0).pop() || l.pop())?.name || '';
+}
+function ledgerFor(unitId) {
+  return tallyCfg?.unitLedgers?.[unitId] || archiveLedgerFor(unitId) || '';
+}
+const bankLedgers = () => (tallyMeta?.ledgers || []).filter((x) => /bank account|bank a\/c|bank od/i.test(x.parent || '')).map((x) => x.name);
+function bankLedger() { return tallyCfg?.bankLedger || (bankLedgers().length === 1 ? bankLedgers()[0] : ''); }
+
+async function renderTallyPay() {
+  await loadTallyCfg();
+  const f = $('#tally-pay-form');
+  f.bankLedger.value = bankLedger(); f.voucherType.value = tallyCfg.voucherType || 'Receipt'; f.company.value = tallyCfg.company || tallyMeta?.company || '';
+  $('#tally-bank-list').innerHTML = bankLedgers().map((n) => `<option value="${esc(n)}">`).join('');
+  const ids = [...new Set(lastPayments.filter((p) => p.status !== 'cancelled').map((p) => p.unitId))];
+  const missing = ids.filter((id) => !ledgerFor(id));
+  $('#tally-pay-note').textContent = !ids.length ? `No receipts in ${monthLabel($('#pay-month').value || monthOf(todayIST()))}.`
+    : `Units with receipts in ${monthLabel($('#pay-month').value || monthOf(todayIST()))}: ${ids.length}.${missing.length ? ` ${missing.length} without a Tally ledger name yet: type it as in Tally.` : ''}`;
+  $('#tally-pay-rows').innerHTML = ids.map((id) => {
+    const u = units.find((x) => x.id === id) || { unit: id, name: '' }, v = ledgerFor(id);
+    return `<tr><td class="unit">${esc(u.unit)}<span class="sub">${esc(u.name || '')}</span></td><td><input data-ledger="${esc(id)}" value="${esc(v)}" maxlength="120" class="${v ? '' : 'warn'}" placeholder="Ledger name in Tally"></td></tr>`;
+  }).join('');
+}
+async function saveTallyPay(e) {
+  e.preventDefault();
+  const f = e.currentTarget, { F, db } = fb;
+  const unitLedgers = { ...(tallyCfg?.unitLedgers || {}) };
+  $$('[data-ledger]', f).forEach((i) => { const v = i.value.trim(); if (v) unitLedgers[i.dataset.ledger] = v; else delete unitLedgers[i.dataset.ledger]; });
+  const rec = { bankLedger: f.bankLedger.value.trim(), voucherType: f.voucherType.value.trim() || 'Receipt', company: f.company.value.trim(), unitLedgers, updatedAt: F.serverTimestamp(), updatedBy: uid };
+  await busy($('button[type=submit]', f), async () => {
+    try { await F.setDoc(F.doc(db, 'settings', 'tally'), rec); tallyCfg = rec; setMsg(f, 'Saved.', true); await renderTallyPay(); } catch (err) { setMsg(f, errorText(err)); }
+  });
+}
+async function downloadTallyXml() {
+  await loadTallyCfg();
+  const month = $('#pay-month').value || monthOf(todayIST());
+  const list = lastPayments.filter((p) => p.status !== 'cancelled');
+  if (!list.length) return alert(`No receipts in ${monthLabel(month)}.`);
+  const bank = bankLedger();
+  if (!bank) { $('#tally-pay').open = true; await renderTallyPay(); return alert('Enter the bank ledger name used in Tally (under Tally, below), then try again.'); }
+  const missing = [...new Set(list.filter((p) => !ledgerFor(p.unitId)).map((p) => p.unit))];
+  if (missing.length) { $('#tally-pay').open = true; await renderTallyPay(); return alert(`Type the Tally ledger name for ${missing.join(', ')} (under Tally, below) and save, then try again.`); }
+  if (!confirm(`Make a Tally import file of ${list.length} receipts of ${monthLabel(month)} (₹ ${fmt(list.reduce((a, p) => a + p.amount, 0))})?\n\nImport it in Tally once: importing the same month again adds the receipts again.`)) return;
+  const xml = tallyReceiptsXml(list, { bankLedger: bank, voucherType: tallyCfg.voucherType || 'Receipt', company: tallyCfg.company || '', ledgerFor: (p) => ledgerFor(p.unitId) });
+  await saveBlob(new Blob([xml], { type: 'application/xml' }), `tally-receipts-${month}.xml`);
+  auditNow(fb, { action: 'tally.receiptsExport', count: list.length, detail: `Tally import file of ${list.length} receipts for ${month}` }).catch(() => {});
+}
+async function compareWithTally(file) {
+  await loadTallyCfg();
+  const month = $('#pay-month').value || monthOf(todayIST()), { from, to } = monthBounds(month);
+  const text = decodeTallyBytes(await file.arrayBuffer());
+  const exp = readTallyExport(text, (t) => new DOMParser().parseFromString(t, 'text/xml'));
+  const byName = Object.fromEntries(Object.entries(tallyCfg?.unitLedgers || {}).map(([u, n]) => [n.trim().toLowerCase(), u]));
+  const ids = new Set(units.map((u) => u.id));
+  const unitOf = (ledger) => { const k = byName[String(ledger).trim().toLowerCase()]; if (k) return k; const u = unitIdFromLedger(ledger); return u && ids.has(u) ? u : ''; };
+  const tal = tallyUnitReceipts(exp.vouchers, unitOf, addDays(from, -7), addDays(to, 7));
+  const r = compareReceipts(lastPayments, tal, 7);
+  r.tallyOnly = r.tallyOnly.filter((t) => t.date >= from && t.date <= to);
+  const inMonth = exp.vouchers.filter((v) => v.date >= from && v.date <= to);
+  const sum = (l, f) => l.reduce((a, x) => a + f(x), 0);
+  const uname = (id) => units.find((u) => u.id === id)?.unit || id;
+  const box = $('#tally-compare');
+  box.hidden = false;
+  box.innerHTML = `<div class="callout"><h3>${esc(monthLabel(month))}: website and Tally</h3>
+    <p class="small-note">From ${esc(file.name)}${exp.company ? ` (${esc(exp.company)})` : ''}: ${inMonth.length} vouchers in ${esc(monthLabel(month))}, of which ${tal.filter((t) => t.date >= from && t.date <= to).length} receipts from members’ ledgers.
+      Matched when the unit and amount agree and the dates are within 7 days.${inMonth.length ? '' : ' <strong>The file has nothing for this month</strong>: choose the month above, or export this month from Tally.'}</p>
+    <p><span class="pill ok">Matched ${r.matched.length} · ₹ ${fmt(sum(r.matched, (m) => m.web.amount))}</span>
+      <span class="pill${r.webOnly.length ? ' warn' : ''}">Only on the website ${r.webOnly.length} · ₹ ${fmt(sum(r.webOnly, (p) => p.amount))}</span>
+      <span class="pill${r.tallyOnly.length ? ' warn' : ''}">Only in Tally ${r.tallyOnly.length} · ₹ ${fmt(sum(r.tallyOnly, (t) => t.amount))}</span></p>
+    ${r.webOnly.length ? `<h4>Only on the website (not in Tally yet)</h4><div class="table-scroll"><table><thead><tr><th>Date</th><th>Receipt no.</th><th>Unit</th><th>Mode / ref.</th><th class="num">Amount (₹)</th></tr></thead><tbody>
+      ${r.webOnly.map((p) => `<tr><td>${ddmmyyyy(p.date)}</td><td>${esc(p.receiptNo)}</td><td class="unit">${esc(p.unit)}</td><td>${esc(p.mode)} ${esc(p.reference || '')}</td><td class="num">${fmt(p.amount)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${r.tallyOnly.length ? `<h4>Only in Tally (no receipt on the website)</h4><div class="table-scroll"><table><thead><tr><th>Date</th><th>Voucher no.</th><th>Unit / ledger</th><th>Narration</th><th class="num">Amount (₹)</th></tr></thead><tbody>
+      ${r.tallyOnly.map((t) => `<tr><td>${ddmmyyyy(t.date)}</td><td>${esc(t.number)}</td><td class="unit">${esc(uname(t.unitId))}<span class="sub">${esc(t.ledger)}</span></td><td>${esc(t.narration)}</td><td class="num">${fmt(t.amount)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${r.matched.some((m) => m.web.date !== m.tally.date) ? `<p class="small-note">Matched with a different date: ${r.matched.filter((m) => m.web.date !== m.tally.date).map((m) => `${esc(m.web.unit)} ₹ ${fmt(m.web.amount)} (website ${ddmmyyyy(m.web.date)}, Tally ${ddmmyyyy(m.tally.date)})`).join('; ')}.</p>` : ''}
+    <p class="small-note">Tally ledgers not recognised as a unit are left out: set their names under <strong>Tally</strong> above.</p></div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 let lastPayments = [];
@@ -1384,7 +1536,7 @@ async function pclDecide(c, status, note) {
 }
 function wirePayClaimsAdmin() {
   const f = $('#pcl-form'), msg = $('#pcl-msg'), { F, db } = fb;
-  f.mode.innerHTML = PAYMENT_MODES.map((m) => `<option>${m}</option>`).join('');
+  f.mode.innerHTML = RECEIPT_MODES.map((m) => `<option>${m}</option>`).join('');
   $('#pcl-show').addEventListener('change', renderPayClaimsAdmin);
   $('#pcl-dialog [data-close]').addEventListener('click', () => $('#pcl-dialog').close());
   $('#pcl-rows').addEventListener('click', async (e) => {
@@ -1398,7 +1550,7 @@ function wirePayClaimsAdmin() {
       $('#pcl-title').textContent = `Verify: ${c.unit}, ₹${fmt(c.amount)} on ${dmy(c.date)}`;
       $('#pcl-info').textContent = `Reported by ${c.name} (${relationLabel(c.relation || '')}, ${c.email}). Check the proof and the Society’s bank statement; correct the date or amount to what the bank shows.`;
       f.date.value = c.date; f.amount.value = c.amount; f.reference.value = c.reference || ''; f.bank.value = /cheque|draft/i.test(c.mode) ? c.bank || '' : ''; f.billNo.value = c.billNo || '';
-      f.mode.value = PAYMENT_MODES.find((m) => c.mode.toLowerCase().startsWith(m.toLowerCase())) || (/cash/i.test(c.mode) ? 'Cash' : 'NEFT');
+      f.mode.value = /cash/i.test(c.mode) ? 'Bank deposit' : RECEIPT_MODES.find((m) => c.mode.toLowerCase().startsWith(m.toLowerCase())) || 'NEFT';
       f.note.value = `Reported by ${c.name} on ${dmy(todayIST())}${c.paidBy && c.paidBy !== c.name ? `; paid by ${c.paidBy}` : ''}`.slice(0, 120);
       const dups = await pclDuplicates(c);
       $('#pcl-dup').hidden = !dups.length;
@@ -1452,16 +1604,24 @@ async function listPayments(month) {
   const { F, db } = fb;
   const snap = await F.getDocs(F.query(F.collection(db, 'payments'), F.where('date', '>=', from), F.where('date', '<=', to), F.orderBy('date')));
   lastPayments = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  $('#pay-rows').innerHTML = lastPayments.map((p) => `<tr>
+  await staffNames();
+  $('#tally-compare').hidden = true;
+  renderPayments();
+  if ($('#tally-pay').open) renderTallyPay().catch(() => {});
+}
+function renderPayments() {
+  const month = $('#pay-month').value || monthOf(todayIST()), list = shownPayments();
+  $('#pay-rows').innerHTML = list.map((p) => `<tr>
     <td>${ddmmyyyy(p.date)}</td>
     <td><a href="print.html?receipt=${p.id}" target="_blank" rel="noopener">${esc(p.receiptNo)}</a>${p.status === 'cancelled' ? ' <span class="status-pill cancelled">Cancelled</span>' : ''}</td>
     <td class="unit">${esc(p.unit)}</td><td>${esc(p.name)}</td>
     <td>${esc(p.mode)}${p.reference ? ' ' + esc(p.reference) : ''}</td>
+    <td>${byMember(p) ? '<span class="status-pill">Member</span> ' : ''}<span class="small-note">${esc(byMember(p) ? `verified by ${staffNameMap?.[p.createdBy] || 'the committee'}` : enteredBy(p))}</span></td>
     <td class="num">${fmt(p.amount)}</td>
     <td>${p.status === 'cancelled' || !canDo('cancelReceipts') ? '' : `<button class="btn btn-small btn-danger" type="button" data-cancel="${p.id}">Cancel</button>`}</td></tr>`).join('')
-    || '<tr><td colspan="7" class="empty">No receipts this month.</td></tr>';
-  const total = lastPayments.filter((p) => p.status !== 'cancelled').reduce((s, p) => s + p.amount, 0);
-  $('#pay-foot').innerHTML = lastPayments.length ? `<tr><td colspan="5">Total received in ${monthLabel(month)}</td><td class="num">${fmt(total)}</td><td></td></tr>` : '';
+    || `<tr><td colspan="8" class="empty">No receipts${$('#pay-show').value ? ' of this kind' : ''} this month.</td></tr>`;
+  const ok = list.filter((p) => p.status !== 'cancelled'), total = ok.reduce((s, p) => s + p.amount, 0);
+  $('#pay-foot').innerHTML = list.length ? `<tr><td colspan="6">Total received in ${monthLabel(month)}${$('#pay-show').value ? ` (${$('#pay-show').selectedOptions[0].textContent.toLowerCase()})` : ''}: ${ok.length} receipts</td><td class="num">${fmt(total)}</td><td></td></tr>` : '';
 }
 
 /* ---------------- units ---------------- */

@@ -263,6 +263,9 @@ function billHTML(b0, site, x = null, allBills = null) {
   </section>`;
 }
 
+/** 4.11.0: printed across every receipt (and in the disclaimer). */
+const RECEIPT_WATERMARK = ['Subject to the actual amount received', 'in the Society’s bank account', 'The Society never accepts or pays cash'];
+
 /* r: a payment. dup (optional): { issuedOn, issuedBy, reason, recordedIn } for a duplicate copy. */
 function receiptHTML(r, site, dup = null) {
   const cancelled = r.status === 'cancelled';
@@ -270,6 +273,7 @@ function receiptHTML(r, site, dup = null) {
   const after = r.balanceAfter;
   const hasBal = typeof r.balanceBefore === 'number' && typeof r.balanceAfter === 'number';
   return `<section class="sheet receipt${dup ? ' duplicate' : ''}"><div class="form">
+    <div class="r-watermark" aria-hidden="true"><span>${RECEIPT_WATERMARK.join('</span><span>')}</span></div>
     ${head(site)}
     <div class="title">${dup ? 'DUPLICATE RECEIPT' : 'RECEIPT'}${cancelled ? '<span class="cancelled">CANCELLED</span>' : ''}</div>
     <div class="meta">
@@ -303,6 +307,6 @@ function receiptHTML(r, site, dup = null) {
   </div>
   ${dup ? `<p class="dup-note"><strong>Duplicate copy</strong> of the receipt dated ${ddmmyyyy(r.date)}, issued on ${ddmmyyyy(dup.issuedOn)}${dup.issuedBy ? ` by ${esc(dup.issuedBy)}` : ''}${dup.reason ? ` (${esc(dup.reason)})` : ''}. Reference ${esc(dup.ref)}.</p>` : ''}
   <p class="digital">This is a computer-generated receipt from nyatiiris.com and is valid without a signature.</p>
-  <p class="disclaimer"><strong>Disclaimer:</strong> Digitally generated receipts are for members’ tracking. Members can obtain a physical copy from the Nyati IRIS Society’s Accountant. The amount shown is subject to clearance in the Nyati IRIS Society’s bank account.</p>
+  <p class="disclaimer"><strong>Disclaimer:</strong> Digitally generated receipts are for members’ tracking. Members can obtain a physical copy from the Nyati IRIS Society’s Accountant. The amount shown is subject to the actual amount received in the Nyati IRIS Society’s bank account. <strong>The Society never accepts cash and never pays in cash.</strong></p>
   </section>`;
 }

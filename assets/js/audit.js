@@ -67,6 +67,7 @@ export const ACTIONS = {
   'agreements.archive': ['Signed agreements archive downloaded', 'settings'],
   'opening.import': ['Opening balances imported', 'settings'],
   'tally.import': ['Tally history imported', 'settings'],
+  'tally.receiptsExport': ['Receipts exported for Tally', 'payments'],
   'fy.close': ['Financial year closed', 'settings'],
   'fy.reopen': ['Financial year reopened', 'settings']
 };

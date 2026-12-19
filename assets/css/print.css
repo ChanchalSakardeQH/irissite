@@ -60,6 +60,13 @@ table.parts { width: 100%; border-collapse: collapse; }
 .flag { color: #8A5A00; font-size: 11px; font-weight: 700; }
 
 /* Receipt */
+.receipt .form { position: relative; overflow: hidden; }
+/* 4.11.0: watermark across the receipt; printed too (light grey, behind the text) */
+.r-watermark { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 0;
+  transform: rotate(-24deg); color: rgba(0,0,0,.11); font-weight: 900; text-transform: uppercase; letter-spacing: .04em; text-align: center; line-height: 1.25;
+  font-size: 5.4mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.r-watermark span { display: block; white-space: nowrap; }
+.receipt .form > *:not(.r-watermark) { position: relative; z-index: 1; }
 .receipt .title { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: .2em; padding: 2mm; border-bottom: 2px solid var(--line); }
 .receipt .cancelled { color: #A11; border: 3px solid #A11; display: inline-block; padding: 1mm 4mm; transform: rotate(-6deg); font-weight: 900; letter-spacing: .1em; margin-left: 4mm; }
 .r-body { padding: 4mm; font-size: 14px; line-height: 2.1; }

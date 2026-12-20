@@ -56,6 +56,11 @@ export const ACTIONS = {
   'billrun.approve': ['Draft bills approved', 'bills'],
   'billrun.return': ['Draft bills returned or discarded', 'bills'],
   'billrun.publish': ['Bills published to the members', 'bills'],
+  'meeting.save': ['General body meeting set up or changed', 'meetings'],
+  'meeting.roll': ['Voter roll saved', 'meetings'],
+  'meeting.status': ['General body meeting notice / session / close', 'meetings'],
+  'meeting.item': ['Voting opened or closed on an item', 'meetings'],
+  'meeting.inperson': ['Present in person, or an in-person vote, recorded', 'meetings'],
   'selfCheque.tag': ['Self cheque tagged', 'settings'],
   'demand.served': ['Earlier written demand recorded', 'settings'],
   'selfCheque.note': ['Self cheque detail added', 'settings'],
@@ -71,7 +76,7 @@ export const ACTIONS = {
   'fy.close': ['Financial year closed', 'settings'],
   'fy.reopen': ['Financial year reopened', 'settings']
 };
-export const GROUPS = { payments: 'Receipts and payments', bills: 'Bills', corrections: 'Corrections, charges, interest', units: 'Units, rates, lift', settings: 'Settings, imports, year closing', deleted: 'Deleted (Recycle Bin)' };
+export const GROUPS = { payments: 'Receipts and payments', bills: 'Bills', meetings: 'General body meetings and voting', corrections: 'Corrections, charges, interest', units: 'Units, rates, lift', settings: 'Settings, imports, year closing', deleted: 'Deleted (Recycle Bin)' };
 export const actionLabel = (a) => ACTIONS[a]?.[0] || a;
 export const actionGroup = (a) => ACTIONS[a]?.[1] || 'settings';
 

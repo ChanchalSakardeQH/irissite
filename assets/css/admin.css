@@ -634,3 +634,28 @@ tr.br-diff td { background: color-mix(in srgb, var(--warn, #c98a00) 10%, transpa
 #tally-pay-rows input { width: 100%; min-width: 16rem; }
 #tally-pay-rows input.warn { border-color: #C98A00; background: #FFF8E6; }
 #tally-compare h4 { margin: .8rem 0 .3rem; }
+
+/* 4.13.0: general body meetings */
+.mt-st { display: inline-block; font-size: .78rem; font-weight: 700; padding: .1rem .5rem; border-radius: 999px; background: #EEF1F6; color: #3B4A63; vertical-align: middle; }
+.mt-st.mt-notified { background: #E8F0FF; color: #1F4FB0; } .mt-st.mt-open { background: #E3F6E9; color: #17663A; } .mt-st.mt-closed { background: #F1F1F1; color: #555; }
+.status-pill.test, .mt-banner { background: #FFF1D6; color: #8A5A00; }
+.mt-banner { font-weight: 800; letter-spacing: .03em; padding: .45rem .8rem; border-radius: var(--radius); margin: 0 0 .6rem; }
+.mt-head { border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem; margin: 1rem 0; background: var(--surface); }
+.mt-head.mt-test { border-color: #E0B44C; }
+.mt-sec { margin: 1.2rem 0; }
+.mt-item { border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem .9rem; margin: .5rem 0; }
+.mt-item.mt-open { border-color: #2E8B57; box-shadow: 0 0 0 2px rgba(46,139,87,.15); }
+.mt-item-head { display: grid; grid-template-columns: 2.2rem 1fr auto; gap: .6rem; align-items: start; }
+.mt-no { font-weight: 800; font-size: 1.1rem; color: var(--muted, #667); }
+.mt-live { margin: .5rem 0 0; }
+.mt-result { margin-top: .5rem; padding: .5rem .7rem; border-radius: var(--radius); background: #E3F6E9; }
+.mt-result.no { background: #FDECEC; }
+.mt-result .small-note { display: block; }
+.mt-noelig td { color: #888; }
+.mt-pick { display: block; font-size: .85rem; margin: .15rem 0; }
+.mt-pick select { width: auto; max-width: 18rem; }
+.mt-inperson { margin-top: .5rem; }
+.ok-text { color: #17663A; font-weight: 700; }
+.print-only { display: none; }
+@media print { body.printing-mt .tab:not([data-tab="meetings"]), body.printing-mt #mt-list, body.printing-mt .site-header { display: none !important; }
+  body.printing-mt .print-only { display: block; } body.printing-mt details { display: block; } body.printing-mt details > summary { display: none; } }

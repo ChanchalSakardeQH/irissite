@@ -10,6 +10,7 @@ import { mergeLedger } from './accounts.js';
 import { SELF_REGISTER_ROLES, rolePolicy, PERM_LABEL } from './staff.js';
 import { loadPastReceipts, preLedger } from './pastreceipts.js';
 import { loadAuditYears, openArchiveDoc, archiveBlob, yearEndRows } from './archive.js';
+import { loadMemberMeetings } from './meetings-member.js';
 import { agreementHTML, declarationFor, requiredVersion } from './memberagreement.js';
 import { loadMyAgreements, istText, titleOf, KINDS } from './agreementsarchive.js';
 import { RATE_HISTORY } from './defaults.js';
@@ -1059,6 +1060,7 @@ async function loadAccount() {
   $('#unit-switch-sel').innerHTML = mine.map((u) => `<option value="${esc(u)}">${esc(unitLabel(u))}</option>`).join('');
   $('#unit-switch-sel').value = unitId;
   renderMoreUnits();
+  loadMemberMeetings({ fb, user: fb.auth.currentUser, box: $('#member-meetings') }).catch((err) => console.warn('meetings', err));   // 4.13.0
   $('#account-name').textContent = `${profile.name} · ${relationLabel(profile.relation)}`;
   $('#account-email').textContent = (fb.auth.currentUser?.email || profile.email) ? `Signed in as ${fb.auth.currentUser?.email || profile.email}` : '';   // 4.0.6
   // Access 'basic' (set by the committee, e.g. for a caretaker): Society accounts and documents only.

@@ -32,6 +32,7 @@
         <a href="#lift" data-need="view">Lift</a>
         <a href="#reports" data-need="view">Reports</a>
         <a href="#defaulters" data-need="view">Defaulters</a>
+        <a href="#meetings" data-need="committeeView">Meetings</a>
         <a href="#documents" data-need="view">Documents</a>
         <a href="#letters" data-need="letters">Correspondence</a>
         <a href="#library" data-need="library">Library</a>
@@ -2004,6 +2005,49 @@
     </section>
 
     <!-- DIRECTORY (watchman, housekeeping, manager) -->
+    <!-- 4.13.0: General Body meetings with online (hybrid) voting, and practice meetings -->
+    <section class="tab" data-tab="meetings" hidden>
+      <div class="account-head"><h1>General body meetings and voting</h1>
+        <div class="form-actions"><button class="btn" type="button" id="mt-new-test">New practice meeting</button><button class="btn btn-primary" type="button" id="mt-new">New meeting</button></div></div>
+      <p class="small-note">Annual and special General Body meetings, held in person, by video conferencing, or both (MCS (Amendment) Rules, 2026, Rule 106C-13(3)). Members on the voter roll sign in to their page, mark themselves present and vote on each item while the chair keeps voting open; the committee marks those present in person and records their votes. Every attendance and vote is kept with the server’s time; votes can’t be changed. <strong>Practice meetings</strong> work exactly the same way and count for nothing: hold one before the real meeting so every member can try it and check their vote in the published count.</p>
+      <p class="small-note muted">The video call itself is held on Google Meet, Zoom or similar (its link is given here). The 2026 Rules ask that the meeting be recorded and the participants identified: record the call there and add the recording link here after the meeting. Elections to the managing committee are not held here.</p>
+      <div id="mt-list"></div>
+      <p class="print-only" id="mt-print-head"></p>
+      <div id="mt-view"></div>
+      <dialog id="mt-dialog" class="wide-dialog">
+        <form id="mt-form" class="form" novalidate>
+          <h2 id="mt-dialog-title">New general body meeting</h2>
+          <p class="callout small-note" id="mt-test-note" hidden>A practice meeting: every approved member login can be put on its roll and try voting. It is shown to members as a practice; nothing decided counts.</p>
+          <div class="form-grid">
+            <label>Kind<select name="kind"><option value="AGM">Annual General Body Meeting</option><option value="SGM">Special General Body Meeting</option></select></label>
+            <label>Date<input type="date" name="date" required></label>
+            <label>Time<input type="time" name="time"></label>
+          </div>
+          <label>Title<input name="title" maxlength="140" required></label>
+          <label>Venue (for those attending in person)<input name="venue" maxlength="160"></label>
+          <label>Video conferencing link <span class="muted">(Google Meet, Zoom…)</span><input name="vcLink" type="url" maxlength="300" placeholder="https://"></label>
+          <label>Notice reference <span class="muted">(optional: notice no. and date)</span><input name="noticeRef" maxlength="160"></label>
+          <label class="check"><input type="checkbox" name="defaultersVote"> Defaulters may vote <span class="muted">(as the Society’s registered bye-laws say; untick if they may not)</span></label>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn" type="button" id="mt-cancel">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div>
+        </form>
+      </dialog>
+      <dialog id="it-dialog" class="wide-dialog">
+        <form id="it-form" class="form" novalidate>
+          <h2>Agenda item</h2>
+          <div class="form-grid"><label>No.<input name="no" type="number" min="1" max="99"></label>
+            <label>Kind<select name="type"><option value="resolution">Resolution: For / Against / Abstain</option><option value="choice">Choose one of several options</option></select></label>
+            <label>Passes with<select name="majority" onchange="this.form.dataset.touched='1'"><option value="present51">51% of the members present (Rule 106C-13)</option><option value="votesCast">More For than Against (votes cast)</option><option value="plurality">The option with the most votes</option></select></label></div>
+          <label>Title<input name="title" maxlength="200" required placeholder="e.g. To adopt the audited accounts for 2025-26"></label>
+          <label>Resolution text <span class="muted">(optional)</span><textarea name="text" rows="4" maxlength="3000"></textarea></label>
+          <label id="it-options-wrap" hidden>Options, one per line<textarea name="options" rows="4" maxlength="1500" placeholder="Quotation A – ABC Lifts&#10;Quotation B – XYZ Elevators"></textarea></label>
+          <div class="form-grid"><label>Proposed by <span class="muted">(optional)</span><input name="proposer" maxlength="80"></label><label>Seconded by <span class="muted">(optional)</span><input name="seconder" maxlength="80"></label></div>
+          <p class="form-msg" role="alert"></p>
+          <div class="form-actions"><button class="btn" type="button" id="it-cancel">Cancel</button><button class="btn btn-primary" type="submit">Save the item</button></div>
+        </form>
+      </dialog>
+    </section>
+
     <section class="tab" data-tab="directory" hidden>
       <h1>Residents directory</h1>
       <p class="muted">For visitors, deliveries and emergencies: each unit with the name in the Society’s records and the people approved on the website. Keep it confidential: don’t copy, forward or share it.</p>
@@ -2281,7 +2325,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.12.1</p>
+    <p class="muted mt" id="version-note">Software version 4.13.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

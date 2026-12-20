@@ -139,6 +139,21 @@ async function load() {
   return data;
 }
 
+/** 4.13.0: the units that are defaulters on a date (for the voter roll of a general body meeting). */
+export async function defaulterUnits(fb, units, asOn) {
+  const { F, db } = fb;
+  const [ledgers, billSnap, runSnap, srvSnap, dbSnap] = await Promise.all([
+    loadAllLedgers(fb, units),
+    F.getDocs(F.collection(db, 'bills')),
+    F.getDocs(F.collection(db, 'noticeRuns')).catch(() => ({ docs: [] })),
+    F.getDocs(F.collection(db, 'demandsServed')).catch(() => ({ docs: [] })),
+    F.getDocs(F.collection(db, 'demandBills')).catch(() => ({ docs: [] }))
+  ]);
+  const demands = demandsByUnit({ bills: billSnap.docs.map((d) => d.data()), runs: runSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    served: srvSnap.docs.map((d) => ({ id: d.id, ...d.data() })), demandBills: dbSnap.docs.map((d) => d.data()) });
+  return new Set(allStatus({ units, ledgers, demands, asOn }).filter((r) => r.defaulter).map((r) => r.u.id));
+}
+
 export async function loadDefaulters() {
   $('#df-list').innerHTML = '<p class="muted">Reading the bills, notices and every unit’s ledger…</p>';
   await load();

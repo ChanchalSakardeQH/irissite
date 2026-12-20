@@ -596,3 +596,21 @@ select.month-pick { min-width: 11rem; }
 .unit-switch select { width: auto; }
 .more-units { margin: .8rem 0; border: 1px solid var(--line); border-radius: var(--radius); padding: .5rem .9rem; background: var(--surface); }
 .more-units summary { cursor: pointer; font-weight: 600; }
+
+/* 4.13.0: general body meetings and voting on the member's page */
+.member-meetings { margin: 1rem 0 1.4rem; }
+.mm-card { border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem; margin: .6rem 0; background: var(--surface); }
+.mm-card.mm-open { border-color: #2E8B57; box-shadow: 0 0 0 3px rgba(46,139,87,.15); }
+.mm-card.mm-test { border-style: dashed; border-color: #E0B44C; }
+.mm-banner { margin: 0 0 .5rem; font-weight: 800; font-size: .85rem; letter-spacing: .03em; color: #8A5A00; background: #FFF1D6; padding: .35rem .6rem; border-radius: var(--radius); }
+.mm-card h4 { margin: 0 0 .3rem; }
+.mm-st { font-size: .75rem; font-weight: 700; padding: .1rem .5rem; border-radius: 999px; background: #EEF1F6; vertical-align: middle; }
+.mm-open .mm-st { background: #E3F6E9; color: #17663A; }
+.mm-items { padding-left: 1.3rem; margin: .6rem 0 0; }
+.mm-item { margin: .5rem 0; }
+.mm-choices { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0; }
+.mm-choices .btn { min-width: 6.5rem; font-size: 1.05rem; }
+.mm-ok { color: #17663A; font-weight: 600; }
+.mm-vopen { color: #1F4FB0; font-weight: 600; margin: .3rem 0; }
+.mm-res.yes { color: #17663A; } .mm-res.no { color: #A11; }
+.mm-receipts { word-break: break-word; }

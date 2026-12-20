@@ -659,3 +659,10 @@ tr.br-diff td { background: color-mix(in srgb, var(--warn, #c98a00) 10%, transpa
 .print-only { display: none; }
 @media print { body.printing-mt .tab:not([data-tab="meetings"]), body.printing-mt #mt-list, body.printing-mt .site-header { display: none !important; }
   body.printing-mt .print-only { display: block; } body.printing-mt details { display: block; } body.printing-mt details > summary { display: none; } }
+
+/* 4.14.0: voting time, equal votes, minutes */
+.mt-countdown { font-weight: 700; color: #1F4FB0; }
+.mt-countdown.mt-timeup { color: #A11; }
+.mt-tie { margin-top: .5rem; padding: .5rem .7rem; border-radius: var(--radius); background: #FFF1D6; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.mt-min-text { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88rem; line-height: 1.45; }
+.mt-no .sub { display: block; font-size: .7rem; font-weight: 600; }

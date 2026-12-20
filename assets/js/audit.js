@@ -61,6 +61,7 @@ export const ACTIONS = {
   'meeting.status': ['General body meeting notice / session / close', 'meetings'],
   'meeting.item': ['Voting opened or closed on an item', 'meetings'],
   'meeting.inperson': ['Present in person, or an in-person vote, recorded', 'meetings'],
+  'meeting.minutes': ['Minutes drafted, approved, published, or votes emailed', 'meetings'],
   'selfCheque.tag': ['Self cheque tagged', 'settings'],
   'demand.served': ['Earlier written demand recorded', 'settings'],
   'selfCheque.note': ['Self cheque detail added', 'settings'],

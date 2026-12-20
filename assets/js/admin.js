@@ -386,7 +386,7 @@ function wireOnce() {
   initBillRuns({ fb, uid: () => uid, me: () => me, can: canDo, busy, setMsg, saveBlob, errorText, askApproval,
     onPublished: async (m) => { await refreshCore(); $('#bills-month').value = m; await listBills(m); renderPiRuns().catch(() => {}); } });   // 4.6.0
   initDefaulters({ fb, uid: () => uid, me: () => me, can: canDo, busy, setMsg, saveBlob, errorText, askApproval, units: () => units, committee: () => staffList });   // 4.5.0
-  initMeetings({ fb, uid: () => uid, me: () => me, can: canDo, busy, saveBlob, errorText, askApproval, units: () => units });   // 4.13.0
+  initMeetings({ fb, uid: () => uid, me: () => me, can: canDo, busy, saveBlob, errorText, askApproval, units: () => units, societyName: () => site?.society?.name || '' });   // 4.13.0
   initBankBook({ fb, canDo, myName: () => me?.name || '', busy: (b, fn) => (b ? busy(b, fn) : fn()), errorText, saveBlob, openExpense: openExpenseById,
     recordReceiptFrom: receiptFromBank,
     addExpenseFrom: (e) => prefillExpense({ date: e.date, amount: e.amount, payee: e.party || '', payMode: e.mode === 'Cheque' ? 'cheque' : e.mode === 'UPI' ? 'upi' : 'bank',

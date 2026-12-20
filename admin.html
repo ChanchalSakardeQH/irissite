@@ -2028,6 +2028,8 @@
           <label>Video conferencing link <span class="muted">(Google Meet, Zoom…)</span><input name="vcLink" type="url" maxlength="300" placeholder="https://"></label>
           <label>Notice reference <span class="muted">(optional: notice no. and date)</span><input name="noticeRef" maxlength="160"></label>
           <label class="check"><input type="checkbox" name="defaultersVote"> Defaulters may vote <span class="muted">(as the Society’s registered bye-laws say; untick if they may not)</span></label>
+          <label class="check"><input type="checkbox" name="castingVote"> The Chairman has a casting vote when votes are equal <span class="muted">(only if the bye-laws say so; otherwise a re-vote can be held)</span></label>
+          <label>Minutes for voting on each item <span class="muted">(0 = until the chair closes it; can be changed when opening each item)</span><input type="number" name="voteMinutes" min="0" max="60" step="1"></label>
           <p class="form-msg" role="alert"></p>
           <div class="form-actions"><button class="btn" type="button" id="mt-cancel">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div>
         </form>
@@ -2325,7 +2327,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.13.0</p>
+    <p class="muted mt" id="version-note">Software version 4.14.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

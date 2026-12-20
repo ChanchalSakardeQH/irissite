@@ -614,3 +614,7 @@ select.month-pick { min-width: 11rem; }
 .mm-vopen { color: #1F4FB0; font-weight: 600; margin: .3rem 0; }
 .mm-res.yes { color: #17663A; } .mm-res.no { color: #A11; }
 .mm-receipts { word-break: break-word; }
+
+/* 4.14.0 */
+.mm-countdown { font-weight: 700; color: #1F4FB0; margin: .3rem 0; }
+.mm-countdown.mm-timeup { color: #A11; }

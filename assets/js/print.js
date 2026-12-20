@@ -13,6 +13,7 @@ import { checkSitePause } from './sitepause.js';
 import { noticePages } from './notices.js';
 import { loadAgreement, signedAgreementHTML, titleOf, KINDS } from './agreementsarchive.js';
 import { demandBillHTML, demandShareText } from './demandbills.js';
+import { minutesHTML } from './meetings-core.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -64,6 +65,17 @@ async function main() {
     ledgerToggle(withLedger);
     title = `Bill ${s.data().billNo}`;
     document.title = `${title} – ${s.data().unit}`;
+  } else if (params.get('minutes')) {
+    // 4.14.0: the minutes of a General Body meeting (members: once published; the committee: any stage)
+    const mid = params.get('minutes');
+    const [ms, ns] = await Promise.all([F.getDoc(F.doc(db, 'meetings', mid)), F.getDoc(F.doc(db, 'meetings', mid, 'minutes', 'final'))]);
+    if (!ms.exists() || !ns.exists()) throw new Error('Minutes not found.');
+    const m = ms.data(), mn = ns.data();
+    const stage = mn.status === 'published' ? '' : mn.status === 'approved' ? 'APPROVED, NOT YET PUBLISHED' : 'DRAFT';
+    html = `<section class="sheet minutes-sheet">${stage ? `<p class="min-stage">${stage}</p>` : ''}${head(site)}<div class="minutes-body">${minutesHTML(mn.text)}</div>
+      ${mn.approval ? `<p class="min-foot">Approved by ${esc(mn.approval.name || '')} (${esc(mn.approval.role || 'Chairman')})${mn.approval.at?.toDate ? ` on ${mn.approval.at.toDate().toLocaleDateString('en-IN')}` : ''}. Made from the meeting’s record on nyatiiris.com; the attendance and votes registers are kept with the Society’s records.</p>` : ''}</section>`;
+    title = 'Minutes';
+    document.title = `Minutes – ${m.title} – ${ddmmyyyy(m.date)}`;
   } else if (params.get('demand') || params.get('demandrun')) {
     // 4.12.0: a demand bill (…?demand=<id>), or every demand bill of a published run (…?demandrun=<runId>, committee)
     let list = [];

@@ -5,7 +5,16 @@
 // marked PRACTICE, and count for nothing.
 import { esc } from './data.js';
 import { ddmmyyyy } from './billing-core.js';
-import { MEETING_KINDS, STATUS, newReceipt, quorumNeed } from './meetings-core.js';
+import { MEETING_KINDS, STATUS, newReceipt, quorumNeed, voteEndsAt, mmss } from './meetings-core.js';
+
+// 4.14.0: the time left to vote on the open item, ticking once a second
+setInterval(() => {
+  for (const el of document.querySelectorAll('[data-mm-countdown]')) {
+    const left = Number(el.dataset.mmCountdown) - Date.now();
+    el.textContent = left > 0 ? `Time left to vote: ${mmss(left)}` : 'Voting time is over';
+    el.classList.toggle('mm-timeup', left <= 0);
+  }
+}, 1000);
 
 const $ = (s, r = document) => r.querySelector(s);
 let ctx = null, list = [], state = {}, unsub = [];
@@ -33,15 +42,17 @@ export async function loadMemberMeetings(c) {
 
 async function loadOne(m) {
   const { F, db } = ctx.fb, uid = ctx.user.uid;
-  const [rl, at, it, vt] = await Promise.all([
+  const [rl, at, it, vt, mn] = await Promise.all([
     F.getDoc(F.doc(db, 'meetings', m.id, 'roll', uid)).catch(() => null),
     F.getDoc(F.doc(db, 'meetings', m.id, 'attendance', uid)).catch(() => null),
     F.getDocs(F.collection(db, 'meetings', m.id, 'items')).catch(() => ({ docs: [] })),
-    F.getDocs(F.query(F.collection(db, 'meetings', m.id, 'votes'), F.where('uid', '==', uid))).catch(() => ({ docs: [] }))
+    F.getDocs(F.query(F.collection(db, 'meetings', m.id, 'votes'), F.where('uid', '==', uid))).catch(() => ({ docs: [] })),
+    m.status === 'closed' ? F.getDoc(F.doc(db, 'meetings', m.id, 'minutes', 'final')).catch(() => null) : null
   ]);
   state[m.id] = { m, roll: rl?.exists() ? rl.data() : null, present: at?.exists() ? at.data() : null,
     items: it.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.no || 0) - (b.no || 0)),
-    votes: Object.fromEntries(vt.docs.map((d) => [d.data().itemId, d.data()])) };
+    votes: Object.fromEntries(vt.docs.map((d) => [d.data().itemId, d.data()])),
+    minutes: mn?.exists?.() && mn.data().status === 'published' };
 }
 /** Live while the meeting is on: the chair opening and closing items, the session opening and closing. */
 function watch(m) {
@@ -64,7 +75,7 @@ function render() {
 }
 
 function card(st) {
-  const { m, roll, present, items, votes } = st;
+  const { m, roll, present, items, votes, minutes } = st;
   const open = m.status === 'open';
   const may = roll?.eligible === true;
   const rollLine = !roll ? '<p class="small-note muted">You are not on the voter roll of this meeting (one vote per membership; ask the committee if you think you should be).</p>'
@@ -82,6 +93,7 @@ function card(st) {
     ${m.status !== 'closed' ? `<div class="form-actions">${presentBtn}${join}</div>` : ''}
     ${m.status === 'notified' ? '<p class="small-note">On the day: open this page, press <strong>I am present</strong> once the session opens, join the video call, and vote on each item when the chair opens the voting.</p>' : ''}
     <ol class="mm-items">${items.map((it) => itemHTML(m, it, votes[it.id], may && Boolean(present))).join('')}</ol>
+    ${minutes ? `<p><a class="btn" href="print.html?minutes=${esc(m.id)}" target="_blank" rel="noopener">Read the minutes</a></p>` : ''}
     <p class="form-msg" role="status" id="mm-msg-${esc(m.id)}"></p></article>`;
 }
 
@@ -89,9 +101,11 @@ function itemHTML(m, it, mine, canVote) {
   const r = it.result;
   let body = '';
   if (it.status === 'open') {
-    if (mine) body = `<p class="mm-ok">✓ Your vote: <strong>${esc(mine.choice)}</strong>${atTime(mine.at)}. Receipt <code>${esc(mine.receipt)}</code> (keep it to check the count).</p>`;
-    else if (canVote) body = `<p class="mm-vopen">Voting is open.</p><div class="mm-choices">${it.options.map((o) => `<button class="btn" type="button" data-mm="vote" data-id="${esc(m.id)}" data-item="${esc(it.id)}" data-choice="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-    else body = '<p class="mm-vopen">Voting is open. <span class="muted">Mark yourself present to vote (if you are on the roll and may vote).</span></p>';
+    const ends = voteEndsAt(it);
+    if (ends) body += `<p class="mm-countdown" data-mm-countdown="${ends}">Time left to vote: ${mmss(ends - Date.now())}</p>`;
+    if (mine) body += `<p class="mm-ok">✓ Your vote: <strong>${esc(mine.choice)}</strong>${atTime(mine.at)}. Receipt <code>${esc(mine.receipt)}</code> (keep it to check the count).</p>`;
+    else if (canVote) body += `<p class="mm-vopen">Voting is open.</p><div class="mm-choices">${it.options.map((o) => `<button class="btn" type="button" data-mm="vote" data-id="${esc(m.id)}" data-item="${esc(it.id)}" data-choice="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+    else body += '<p class="mm-vopen">Voting is open. <span class="muted">Mark yourself present to vote (if you are on the roll and may vote).</span></p>';
   } else if (it.status === 'closed' && r) {
     const found = mine ? (r.receipts || []).find((x) => x.r === mine.receipt) : null;
     body = `<p class="mm-res ${r.passed === false || (it.type === 'choice' && !r.winner) ? 'no' : 'yes'}"><strong>${esc(r.text)}</strong> <span class="small-note">(${Object.entries(r.counts || {}).map(([o, n]) => `${esc(o)} ${n}`).join(', ')}; ${r.present} present)</span></p>
@@ -100,7 +114,7 @@ function itemHTML(m, it, mine, canVote) {
   } else if (it.status === 'closed') {
     body = '<p class="small-note">Voting closed; the count follows.</p>';
   }
-  return `<li class="mm-item mm-${esc(it.status)}"><strong>${esc(it.title)}</strong>${it.text ? `<p class="small-note">${esc(it.text).replace(/\n/g, '<br>')}</p>` : ''}
+  return `<li class="mm-item mm-${esc(it.status)}"><strong>${esc(it.title)}</strong>${it.round > 1 ? ' <span class="mm-st">re-vote</span>' : ''}${it.text ? `<p class="small-note">${esc(it.text).replace(/\n/g, '<br>')}</p>` : ''}
     ${it.type === 'choice' ? `<p class="small-note">Options: ${it.options.map(esc).join(' · ')}</p>` : ''}${body}</li>`;
 }
 

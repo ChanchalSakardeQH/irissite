@@ -6,11 +6,21 @@ import { esc } from './data.js';
 import { auditNow } from './audit.js';
 import { todayIST, ddmmyyyy } from './billing-core.js';
 import { defaulterUnits } from './defaulters.js';
-import { MEETING_KINDS, STATUS, RESOLUTION_OPTIONS, MAJORITY, quorumNeed, buildRoll, tally, outcome, newReceipt, publishedReceipts, csv } from './meetings-core.js';
+import { MEETING_KINDS, STATUS, RESOLUTION_OPTIONS, MAJORITY, quorumNeed, buildRoll, tally, outcome, newReceipt, publishedReceipts, csv,
+  isTie, outcomeWithCasting, voteEndsAt, mmss, minutesDraft } from './meetings-core.js';
+import { loadDriveCfg, driveReady, driveCall } from './drive.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-let ctx = null, meetings = [], cur = null, items = [], roll = [], attendance = [], votes = [], users = [], draftRoll = null, unsub = [];
+let ctx = null, meetings = [], cur = null, items = [], roll = [], attendance = [], votes = [], users = [], draftRoll = null, unsub = [], minutes = null, mailed = [];
+// 4.14.0: the countdown of the item open for voting, ticking once a second
+setInterval(() => {
+  for (const el of document.querySelectorAll('[data-countdown]')) {
+    const left = Number(el.dataset.countdown) - Date.now();
+    el.textContent = left > 0 ? `Time left ${mmss(left)}` : 'Time is up: close and count';
+    el.classList.toggle('mt-timeup', left <= 0);
+  }
+}, 1000);
 const when = (ts) => (ts?.toDate ? ts.toDate().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 const timeOf = (ts) => (ts?.toDate ? ts.toDate().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
 const ref = (...p) => ctx.fb.F.doc(ctx.fb.db, 'meetings', ...p);
@@ -58,6 +68,8 @@ function editMeeting(m, test) {
   f.date.value = m?.date || todayIST(); f.time.value = m?.time || '11:00';
   f.venue.value = m?.venue || ''; f.vcLink.value = m?.vcLink || ''; f.noticeRef.value = m?.noticeRef || '';
   f.defaultersVote.checked = m ? m.defaultersVote === true : true;
+  f.castingVote.checked = m ? m.castingVote === true : false;
+  f.voteMinutes.value = m?.voteMinutes ?? 3;
   $('#mt-test-note').hidden = !(f.dataset.test);
   setMsg(f, '');
   $('#mt-dialog').showModal();
@@ -69,7 +81,8 @@ async function saveMeeting(e) {
   if (!title || !date) return setMsg(f, 'Give the title and the date.');
   if (f.vcLink.value && !/^https:\/\//.test(f.vcLink.value.trim())) return setMsg(f, 'The video conferencing link starts with https://');
   const rec = { kind: f.kind.value, title, date, time: f.time.value, venue: f.venue.value.trim(), vcLink: f.vcLink.value.trim(),
-    noticeRef: f.noticeRef.value.trim(), defaultersVote: f.defaultersVote.checked, test, updatedAt: F.serverTimestamp(), updatedBy: ctx.uid() };
+    noticeRef: f.noticeRef.value.trim(), defaultersVote: f.defaultersVote.checked, test,
+    castingVote: f.castingVote.checked, voteMinutes: Math.max(0, Math.min(60, Number(f.voteMinutes.value) || 0)), updatedAt: F.serverTimestamp(), updatedBy: ctx.uid() };
   await ctx.busy($('button[type=submit]', f), async () => {
     try {
       let mid = id;
@@ -95,8 +108,11 @@ async function openMeeting(id) {
   const s = await F.getDoc(ref(id));
   if (!s.exists()) { cur = null; $('#mt-view').innerHTML = ''; return; }
   cur = { id, ...s.data() };
-  const [it, rl, at, vt] = await Promise.all([F.getDocs(col(id, 'items')), F.getDocs(col(id, 'roll')), F.getDocs(col(id, 'attendance')), F.getDocs(col(id, 'votes'))]);
-  items = it.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.no || 0) - (b.no || 0));
+  const [it, rl, at, vt, mn, ml] = await Promise.all([F.getDocs(col(id, 'items')), F.getDocs(col(id, 'roll')), F.getDocs(col(id, 'attendance')), F.getDocs(col(id, 'votes')),
+    F.getDoc(ref(id, 'minutes', 'final')).catch(() => null), F.getDocs(col(id, 'mail')).catch(() => ({ docs: [] }))]);
+  minutes = mn?.exists() ? mn.data() : null;
+  mailed = ml.docs.map((d) => d.id);
+  items = it.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.no || 0) - (b.no || 0) || (a.round || 1) - (b.round || 1));
   roll = rl.docs.map((d) => ({ key: d.id, ...d.data() }));
   attendance = at.docs.map((d) => ({ key: d.id, ...d.data() }));
   votes = vt.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -127,6 +143,8 @@ function render() {
     <dl class="facts"><dt>Meeting</dt><dd>${esc(kindName(m))}</dd><dt>Date</dt><dd>${ddmmyyyy(m.date)} ${esc(m.time || '')}</dd>
       ${m.venue ? `<dt>Venue</dt><dd>${esc(m.venue)}</dd>` : ''}<dt>Video conferencing</dt><dd>${m.vcLink ? `<a href="${esc(m.vcLink)}" target="_blank" rel="noopener">${esc(m.vcLink)}</a>` : '<span class="muted">no link yet</span>'}</dd>
       ${m.noticeRef ? `<dt>Notice</dt><dd>${esc(m.noticeRef)}</dd>` : ''}<dt>Defaulters</dt><dd>${m.defaultersVote ? 'may vote' : 'do not vote (bye-laws / committee decision)'}</dd>
+      <dt>Voting time</dt><dd>${m.voteMinutes ? `${m.voteMinutes} minutes an item (the chair can change it when opening)` : 'until the chair closes it'}</dd>
+      <dt>Equal votes</dt><dd>${m.castingVote ? 'the Chairman has a casting vote (bye-laws)' : 'a re-vote can be held; no casting vote'}</dd>
       <dt>Voter roll</dt><dd>${roll.length} members (${eligible} may vote) · quorum ${need}</dd>
       ${m.status !== 'draft' ? `<dt>Present</dt><dd><strong>${present}</strong> (${attendance.filter((a) => a.mode === 'online').length} online, ${attendance.filter((a) => a.mode === 'in person').length} in person) · <span class="${quorumMet ? 'ok-text' : 'cr-overdue'}">${quorumMet ? 'quorum present' : `quorum not yet: ${need} needed`}</span></dd>` : ''}
       ${m.recording ? `<dt>Recording</dt><dd><a href="${esc(m.recording)}" target="_blank" rel="noopener">${esc(m.recording)}</a></dd>` : ''}</dl>
@@ -138,7 +156,7 @@ function render() {
       ${run && m.status === 'closed' ? btn('recording', m.recording ? 'Change the recording link' : 'Add the recording link') : ''}
       ${btn('csv-att', 'Attendance (CSV)')}${btn('csv-votes', 'Votes register (CSV)')}${btn('print', 'Print the record')}</div>
     <p class="form-msg" id="mt-msg" role="status"></p></div>`;
-  $('#mt-view').innerHTML = head + itemsHTML(present, run) + rollHTML(run) + attendanceHTML(run);
+  $('#mt-view').innerHTML = head + itemsHTML(present, run) + (m.status === 'closed' ? minutesHTMLBox(run) : '') + rollHTML(run) + attendanceHTML(run);
   $('#mt-print-head').textContent = `${m.title} · ${kindName(m)} · ${ddmmyyyy(m.date)} · printed ${new Date().toLocaleString('en-IN')}`;
 }
 
@@ -150,7 +168,9 @@ function itemsHTML(present, run) {
     const counts = Object.entries(t.counts).map(([o, n]) => `${esc(o)}: <strong>${n}</strong>`).join(' · ');
     const res = it.result;
     const inPerson = it.status === 'open' && run ? inPersonVoting(it, v) : '';
-    return `<div class="mt-item mt-${esc(it.status)}"><div class="mt-item-head"><span class="mt-no">${esc(it.no)}</span>
+    const ends = it.status === 'open' ? voteEndsAt(it) : 0;
+    const tie = res && res.tie && !res.casting && m.status === 'open' && run;
+    return `<div class="mt-item mt-${esc(it.status)}"><div class="mt-item-head"><span class="mt-no">${esc(it.no)}${it.round > 1 ? `<span class="sub">re-vote ${it.round - 1}</span>` : ''}</span>
       <div><strong>${esc(it.title)}</strong> <span class="mt-st mt-${esc(it.status)}">${it.status === 'open' ? 'Voting open' : it.status === 'closed' ? 'Voting closed' : 'Not yet voted'}</span>
         ${it.text ? `<p class="small-note">${esc(it.text).replace(/\n/g, '<br>')}</p>` : ''}
         <p class="small-note">${it.type === 'choice' ? `Choose one of: ${it.options.map(esc).join(', ')}` : 'For / Against / Abstain'} · ${esc(MAJORITY[it.majority] || '')}${it.proposer ? ` · proposed by ${esc(it.proposer)}${it.seconder ? `, seconded by ${esc(it.seconder)}` : ''}` : ''}</p></div>
@@ -159,9 +179,12 @@ function itemsHTML(present, run) {
         ${run && m.status === 'open' && it.status === 'pending' && !m.openItem ? `<button class="btn btn-small btn-primary" type="button" data-mt="item-open" data-id="${esc(it.id)}">Open voting</button>` : ''}
         ${run && m.status === 'open' && it.status === 'open' ? `<button class="btn btn-small btn-primary" type="button" data-mt="item-close" data-id="${esc(it.id)}">Close voting and count</button>` : ''}
       </div></div>
-      ${it.status === 'open' ? `<p class="mt-live">Votes so far: <strong>${t.cast}</strong> of ${present} present · ${counts}</p>${inPerson}` : ''}
+      ${it.status === 'open' ? `<p class="mt-live">Votes so far: <strong>${t.cast}</strong> of ${present} present · ${counts}${ends ? ` · <span class="mt-countdown" data-countdown="${ends}">Time left ${mmss(ends - Date.now())}</span>` : ''}</p>${inPerson}` : ''}
       ${res ? `<div class="mt-result ${res.passed === false || (it.type === 'choice' && !res.winner) ? 'no' : 'yes'}"><strong>${esc(res.text)}</strong>
-        <span class="small-note">Present ${res.present} · votes cast ${res.cast} · ${Object.entries(res.counts).map(([o, n]) => `${esc(o)} ${n}`).join(', ')} · counted ${when(it.closedAt)}</span></div>` : ''}
+        <span class="small-note">Present ${res.present} · votes cast ${res.cast} · ${Object.entries(res.counts).map(([o, n]) => `${esc(o)} ${n}`).join(', ')} · counted ${when(it.closedAt)}${res.casting ? ` · casting vote recorded by ${esc(res.casting.byName || '')}` : ''}</span></div>` : ''}
+      ${tie ? `<div class="mt-tie no-print"><strong>The votes are equal.</strong>
+        ${!items.some((x) => x.revoteOf === it.id) && !cur.openItem ? `<button class="btn btn-small" type="button" data-mt="revote" data-id="${esc(it.id)}">Hold a re-vote</button>` : ''}
+        ${cur.castingVote ? `<span class="small-note">Chairman’s casting vote:</span> ${it.options.filter((o) => o !== 'Abstain').map((o) => `<button class="btn btn-small" type="button" data-mt="casting" data-id="${esc(it.id)}" data-choice="${esc(o)}">${esc(o)}</button>`).join(' ')}` : ''}</div>` : ''}
     </div>`;
   }).join('');
   return `<section class="mt-sec"><h3>Agenda and voting</h3>${rows || '<p class="muted">No items yet.</p>'}
@@ -343,6 +366,14 @@ async function onViewClick(e) {
       return await openMeeting(cur.id);
     }
     if (act === 'item-open') return await itemOpen(b, b.dataset.id);
+    if (act === 'revote') return await revote(b, b.dataset.id);
+    if (act === 'casting') return await casting(b, b.dataset.id, b.dataset.choice);
+    if (act === 'min-draft') return await minutesMake(b);
+    if (act === 'min-save') return await minutesSave(b);
+    if (act === 'min-approve') return await minutesApprove(b);
+    if (act === 'min-back') return await minutesBack(b);
+    if (act === 'min-publish') return await minutesPublish(b);
+    if (act === 'mail-voters') return await mailVoters(b);
     if (act === 'item-close') return await itemClose(b, b.dataset.id);
     if (act === 'att-in') {
       const r = roll.find((x) => x.key === b.dataset.key);
@@ -405,11 +436,14 @@ async function itemOpen(btn, id) {
   if (cur.openItem) return alert('Another item is open for voting. Close it first.');
   const need = quorumNeed(roll.length);
   if (attendance.length < need && !cur.test && !confirm(`Only ${attendance.length} present; the quorum is ${need}. Open voting anyway?`)) return;
+  const ans = prompt(`Item ${it.no}: minutes for voting (0 = until you close it). Votes after the time are not accepted.`, String(cur.voteMinutes ?? 3));
+  if (ans === null) return;
+  const mins = Math.max(0, Math.min(60, Number(ans) || 0));
   await ctx.busy(btn, async () => {
-    await F.updateDoc(ref(cur.id, 'items', id), { status: 'open', openedAt: F.serverTimestamp(), openedBy: ctx.uid() });
+    await F.updateDoc(ref(cur.id, 'items', id), { status: 'open', openedAt: F.serverTimestamp(), openedBy: ctx.uid(), durationSec: Math.round(mins * 60) });
     await F.updateDoc(ref(cur.id), { openItem: id });
     cur.openItem = id;
-    await auditNow(ctx.fb, { action: 'meeting.item', refNo: cur.id, detail: `“${cur.title}”: voting opened on item ${it.no} “${it.title}” (${attendance.length} present)` });
+    await auditNow(ctx.fb, { action: 'meeting.item', refNo: cur.id, detail: `“${cur.title}”: voting opened on item ${it.no} “${it.title}” (${attendance.length} present; ${mins ? `${mins} minutes` : 'no time limit'})` });
     await openMeeting(cur.id);
   });
 }
@@ -425,11 +459,139 @@ async function itemClose(btn, id) {
     const t = tally(it, v), o = outcome(it, t.counts, present);
     const result = { counts: t.counts, cast: t.cast, present, eligiblePresent: at.docs.filter((d) => roll.find((r) => r.key === d.id)?.eligible).length,
       online: v.filter((x) => x.mode === 'online').length, inPerson: v.filter((x) => x.mode === 'in person').length,
-      text: o.text, need: o.need, ...(it.type === 'choice' ? { winner: o.winner } : { passed: o.passed }), receipts: publishedReceipts(v) };
+      text: o.text, need: o.need, ...(it.type === 'choice' ? { winner: o.winner } : { passed: o.passed }), receipts: publishedReceipts(v), tie: isTie(it, t.counts) };
     await F.updateDoc(ref(cur.id, 'items', id), { result });
     cur.openItem = '';
     await auditNow(ctx.fb, { action: 'meeting.item', refNo: cur.id, count: t.cast, detail: `“${cur.title}”: item ${it.no} “${it.title}” closed: ${o.text} (${Object.entries(t.counts).map(([k, n]) => `${k} ${n}`).join(', ')})` });
     await openMeeting(cur.id);
+  });
+}
+
+/* ---------- 4.14.0: equal votes ---------- */
+async function revote(btn, id) {
+  const { F } = ctx.fb, it = items.find((x) => x.id === id);
+  if (!confirm(`Hold a re-vote on item ${it.no} “${it.title}”? The first count stays on record; members vote again on a new copy of the item.`)) return;
+  await ctx.busy(btn, async () => {
+    const { result, status, openedAt, openedBy, closedAt, closedBy, durationSec, ...base } = it;
+    delete base.id;
+    await F.setDoc(F.doc(col(cur.id, 'items')), { ...base, status: 'pending', round: (it.round || 1) + 1, revoteOf: it.id, createdAt: F.serverTimestamp() });
+    await auditNow(ctx.fb, { action: 'meeting.item', refNo: cur.id, detail: `“${cur.title}”: re-vote added for item ${it.no} “${it.title}” (votes were equal)` });
+    await openMeeting(cur.id);
+  });
+}
+async function casting(btn, id, choice) {
+  const { F } = ctx.fb, it = items.find((x) => x.id === id), r = it.result;
+  const o = outcomeWithCasting(it, r.counts, r.present, choice);
+  const why = await ctx.askApproval({ title: `Record the Chairman’s casting vote on item ${it.no}: ${choice}`,
+    facts: [['Item', it.title], ['Votes', Object.entries(r.counts).map(([k, n]) => `${k} ${n}`).join(', ')], ['Result with it', o.text]],
+    action: 'Record', note: 'Only where the Society’s bye-laws give the Chairman a casting vote when votes are equal. It cannot be undone.' });
+  if (!why) return;
+  await ctx.busy(btn, async () => {
+    const res = { ...r, counts: o.counts, text: o.text, ...(it.type === 'choice' ? { winner: o.winner } : { passed: o.passed }),
+      casting: { choice, by: ctx.uid(), byName: ctx.me()?.name || '', reason: why, at: new Date().toISOString() } };
+    await F.updateDoc(ref(cur.id, 'items', id), { result: res });
+    await auditNow(ctx.fb, { action: 'meeting.item', refNo: cur.id, reason: why, detail: `“${cur.title}”: Chairman’s casting vote on item ${it.no}: ${choice}. ${o.text}` });
+    await openMeeting(cur.id);
+  });
+}
+
+/* ---------- 4.14.0: the minutes ---------- */
+const MIN_ST = { draft: 'Draft (being prepared)', approved: 'Approved by the Chairman', published: 'Published to the members' };
+function minutesHTMLBox(run) {
+  const mn = minutes, isChair = ctx.me()?.role === 'Chairman';
+  const head = `<section class="mt-sec mt-minutes"><h3>Minutes${mn ? ` <span class="mt-st mt-${mn.status === 'published' ? 'closed' : 'notified'}">${esc(MIN_ST[mn.status] || mn.status)}</span>` : ''}</h3>`;
+  if (!mn) return `${head}<p class="small-note">Make the first draft from this meeting’s record: attendance, quorum, and each item with its votes and result. The Secretary completes it (who chaired, the time it ended); the Chairman approves it; then it is published to the members and emailed to the Society as a PDF.</p>
+    ${run ? '<div class="form-actions no-print"><button class="btn btn-primary" type="button" data-mt="min-draft">Draft the minutes</button></div>' : ''}</section>`;
+  const meta = `<p class="small-note">Drafted by ${esc(mn.draftedByName || '')}${mn.updatedByName ? `, last changed by ${esc(mn.updatedByName)}` : ''}${mn.approval ? ` · approved by ${esc(mn.approval.name)} (${esc(mn.approval.role)}), ${when(mn.approval.at)}: “${esc(mn.approval.reason)}”` : ''}${mn.publishedAt ? ` · published ${when(mn.publishedAt)}${mn.emailedTo ? `, emailed to ${esc(mn.emailedTo)}` : ''}` : ''}</p>`;
+  const open = `<a class="btn btn-small" href="print.html?minutes=${esc(cur.id)}" target="_blank" rel="noopener">Open / print the minutes</a>`;
+  if (mn.status === 'draft') return `${head}${meta}<textarea id="mt-min-text" class="mt-min-text" rows="22" ${run ? '' : 'readonly'}>${esc(mn.text)}</textarea>
+    <p class="small-note">Headings start with #, ## or ###; a line starting with “- ” is a bullet; **words** are bold.</p>
+    <div class="form-actions no-print">${run ? '<button class="btn" type="button" data-mt="min-save">Save the draft</button>' : ''}${open}
+      ${isChair ? '<button class="btn btn-primary" type="button" data-mt="min-approve">Approve the minutes (Chairman)</button>' : '<span class="small-note">The Chairman approves the minutes from his own sign-in.</span>'}</div></section>`;
+  return `${head}${meta}<div class="form-actions no-print">${open}
+    ${mn.status === 'approved' && run ? '<button class="btn" type="button" data-mt="min-back">Send back for changes</button><button class="btn btn-primary" type="button" data-mt="min-publish">Publish to members and email the Society (PDF)</button>' : ''}
+    ${mn.status === 'published' && run ? `<button class="btn" type="button" data-mt="mail-voters">Email each voter their votes and the results</button><span class="small-note">${mailed.length ? `${mailed.length} emailed so far` : ''}</span>` : ''}</div></section>`;
+}
+async function minutesMake(btn) {
+  const { F } = ctx.fb;
+  const att = { present: attendance.length, online: attendance.filter((a) => a.mode === 'online').length, inPerson: attendance.filter((a) => a.mode === 'in person').length };
+  const text = minutesDraft({ m: cur, items, att, rollCount: roll.length, society: ctx.societyName?.() || '' });
+  await ctx.busy(btn, async () => {
+    await F.setDoc(ref(cur.id, 'minutes', 'final'), { status: 'draft', text, draftedBy: ctx.uid(), draftedByName: ctx.me()?.name || '', draftedAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() });
+    await auditNow(ctx.fb, { action: 'meeting.minutes', refNo: cur.id, detail: `“${cur.title}”: minutes drafted` });
+    await openMeeting(cur.id);
+  });
+}
+async function minutesSave(btn) {
+  const { F } = ctx.fb, text = $('#mt-min-text').value;
+  if (text.length > 60000) return alert('The minutes are too long (60,000 characters at most).');
+  await ctx.busy(btn, async () => {
+    await F.updateDoc(ref(cur.id, 'minutes', 'final'), { status: 'draft', text, updatedBy: ctx.uid(), updatedByName: ctx.me()?.name || '', updatedAt: F.serverTimestamp() });
+    await auditNow(ctx.fb, { action: 'meeting.minutes', refNo: cur.id, detail: `“${cur.title}”: minutes draft saved` });
+    await openMeeting(cur.id);
+    $('#mt-msg').textContent = 'Draft saved.';
+  });
+}
+async function minutesApprove(btn) {
+  const { F } = ctx.fb, text = $('#mt-min-text').value;
+  if (text !== minutes.text) return alert('Save the draft first, then approve.');
+  if (/_{6,}/.test(text) && !confirm('The minutes still have blanks (______). Approve anyway?')) return;
+  const why = await ctx.askApproval({ title: `Approve the minutes of “${cur.title}”`, facts: [['Meeting', `${kindName(cur)}, ${ddmmyyyy(cur.date)}`], ['Drafted by', minutes.draftedByName || '']],
+    action: 'Approve', note: 'After approval the text can’t be changed unless it is sent back. Then it can be published to the members.' });
+  if (!why) return;
+  await ctx.busy(btn, async () => {
+    await F.updateDoc(ref(cur.id, 'minutes', 'final'), { status: 'approved', approval: { by: ctx.uid(), name: ctx.me()?.name || '', role: ctx.me()?.role || '', reason: why, at: F.serverTimestamp() } });
+    await auditNow(ctx.fb, { action: 'meeting.minutes', refNo: cur.id, reason: why, detail: `“${cur.title}”: minutes approved by the Chairman` });
+    await openMeeting(cur.id);
+  });
+}
+async function minutesBack(btn) {
+  const { F } = ctx.fb;
+  const why = await ctx.askApproval({ title: 'Send the minutes back for changes', facts: [['Meeting', cur.title]], action: 'Send back', note: 'They will need the Chairman’s approval again.' });
+  if (!why) return;
+  await ctx.busy(btn, async () => {
+    await F.updateDoc(ref(cur.id, 'minutes', 'final'), { status: 'draft', approval: null, sentBack: { by: ctx.uid(), name: ctx.me()?.name || '', reason: why, at: F.serverTimestamp() } });
+    await auditNow(ctx.fb, { action: 'meeting.minutes', refNo: cur.id, reason: why, detail: `“${cur.title}”: minutes sent back for changes` });
+    await openMeeting(cur.id);
+  });
+}
+async function minutesPublish(btn) {
+  const { F } = ctx.fb;
+  const why = await ctx.askApproval({ title: `Publish the minutes of “${cur.title}” to the members`, facts: [['Approved by', minutes.approval?.name || '']],
+    action: 'Publish', note: 'Members see them on their page. A PDF is saved in the Society’s Google Drive (Meetings) and emailed to the Society’s address.' });
+  if (!why) return;
+  await ctx.busy(btn, async () => {
+    let r = {}, note = '';
+    try {
+      await loadDriveCfg(ctx.fb);
+      if (driveReady()) r = await driveCall(ctx.fb, 'meetingMinutes', { meetingId: cur.id }); else note = 'The Society’s Google Drive isn’t connected: no PDF or email.';
+    } catch (err) { note = `No PDF or email: ${ctx.errorText(err)}`; }
+    await F.updateDoc(ref(cur.id, 'minutes', 'final'), { status: 'published', publishedAt: F.serverTimestamp(), publishedBy: ctx.uid(), publishedByName: ctx.me()?.name || '',
+      pdf: r.pdf || null, emailedTo: r.sentTo || '', publishNote: note });
+    await auditNow(ctx.fb, { action: 'meeting.minutes', refNo: cur.id, reason: why, detail: `“${cur.title}”: minutes published${r.sentTo ? `; PDF emailed to ${r.sentTo}` : ''}${note ? `; ${note}` : ''}` });
+    await openMeeting(cur.id);
+    $('#mt-msg').textContent = note || 'Published. The PDF is in the Society’s Drive and was emailed to the Society.';
+  });
+}
+
+/* ---------- 4.14.0: email each voter their votes and the results ---------- */
+async function mailVoters(btn) {
+  const { F } = ctx.fb;
+  const todo = roll.filter((r) => r.email && votes.some((v) => v.key === r.key) && !mailed.includes(r.key));
+  if (!todo.length) return alert('Every voter with an email address has been emailed.');
+  if (!confirm(`Email ${todo.length} voter(s) their own votes, receipt codes and the results? (Google allows the Society’s Gmail about 100 emails a day; the rest can be sent the next day with this button.)`)) return;
+  await ctx.busy(btn, async () => {
+    await loadDriveCfg(ctx.fb);
+    if (!driveReady()) { $('#mt-msg').textContent = 'Connect the Society’s Google Drive first (Expenses → Set-up).'; return; }
+    const r = await driveCall(ctx.fb, 'meetingVoterMail', { meetingId: cur.id, skip: mailed });
+    for (let i = 0; i < (r.sent || []).length; i += 400) {
+      const batch = F.writeBatch(ctx.fb.db);
+      for (const k of r.sent.slice(i, i + 400)) batch.set(ref(cur.id, 'mail', k), { sentAt: F.serverTimestamp(), by: ctx.uid() });
+      await batch.commit();
+    }
+    await auditNow(ctx.fb, { action: 'meeting.minutes', refNo: cur.id, count: (r.sent || []).length, detail: `“${cur.title}”: ${(r.sent || []).length} voters emailed their votes${r.left ? `; ${r.left} left (daily limit)` : ''}` });
+    await openMeeting(cur.id);
+    $('#mt-msg').textContent = `${(r.sent || []).length} emailed.${r.left ? ` ${r.left} left: Google’s daily limit was reached; press the button again tomorrow.` : ''}`;
   });
 }
 

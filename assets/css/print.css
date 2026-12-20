@@ -207,3 +207,13 @@ body.no-ledger .sheet.ledger-sheet { display: none; }
 .db-months th, .db-months td { border: 1px solid var(--line); padding: .6mm 2mm; text-align: left; }
 .db-months .num { text-align: right; }
 .db-months tfoot td { font-weight: 700; }
+
+/* 4.14.0: minutes of a General Body meeting */
+.minutes-sheet { min-height: auto; }
+.minutes-body { padding: 4mm 8mm; font-size: 13px; line-height: 1.55; }
+.minutes-body h1 { font-size: 19px; margin: 2mm 0; }
+.minutes-body h2 { font-size: 15px; margin: 5mm 0 2mm; border-bottom: 1px solid var(--line); }
+.minutes-body h3 { font-size: 13.5px; margin: 4mm 0 1mm; }
+.minutes-body p { margin: 0 0 2mm; }
+.min-stage { text-align: center; font-weight: 900; letter-spacing: .2em; color: #A11; margin: 0 0 2mm; }
+.min-foot { padding: 2mm 8mm; font-size: 10.5px; color: #555; border-top: 1px solid var(--line); }

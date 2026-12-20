@@ -122,3 +122,93 @@ export function publishedReceipts(votes) {
 export function csv(rows) {
   return rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
 }
+
+/* ---------- 4.14.0: ties, the chairman's casting vote, the voting time, the minutes ---------- */
+
+/** Equal votes: a resolution with as many For as Against (some votes cast), or a choice whose top options are level. */
+export function isTie(item, counts) {
+  if (item.type === 'choice') {
+    const v = Object.values(counts).sort((a, b) => b - a);
+    return v.length > 1 && v[0] > 0 && v[0] === v[1];
+  }
+  return (counts.For || 0) > 0 && (counts.For || 0) === (counts.Against || 0);
+}
+
+/** The outcome with the chairman's casting vote added (one more vote for that choice). */
+export function outcomeWithCasting(item, counts, present, choice) {
+  const c = { ...counts, [choice]: (counts[choice] || 0) + 1 };
+  const o = outcome(item, c, present);
+  return { ...o, counts: c, text: `${o.text} (with the Chairman’s casting vote: ${choice})` };
+}
+
+/** When voting on an item closes by the clock (ms), or 0 when it has no time limit. */
+export function voteEndsAt(item) {
+  const t = item.openedAt?.toDate ? item.openedAt.toDate().getTime() : 0;
+  return t && Number(item.durationSec) > 0 ? t + Number(item.durationSec) * 1000 : 0;
+}
+export function mmss(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+const dmy = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(String(iso || '')) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : String(iso || ''));
+
+/**
+ * First draft of the minutes, from the meeting's own record. The Secretary edits it; the Chairman approves it.
+ * Light markup: '# ' and '## ' headings, '### ' item headings, '- ' bullets, blank lines between paragraphs, **bold**.
+ * m: the meeting; items: its items (with results); att: { present, online, inPerson }; roll: { count }; society: name.
+ */
+export function minutesDraft({ m, items, att, rollCount, society }) {
+  const kind = MEETING_KINDS[m.kind] || m.kind;
+  const need = m.quorum || quorumNeed(rollCount);
+  const L = [];
+  if (m.test) L.push('**PRACTICE MEETING: nothing decided here counts.**', '');
+  L.push(`# Minutes of the ${kind}`, '', `**${society}**`, '');
+  L.push(`The ${kind} of the Society was held on ${dmy(m.date)}${m.time ? ` at ${m.time}` : ''}${m.venue ? ` at ${m.venue}` : ''}, and by video conferencing, as allowed by Rule 106C-13(3) of the Maharashtra Co-operative Societies (Amendment) Rules, 2026.${m.noticeRef ? ` Notice: ${m.noticeRef}.` : ''}`, '');
+  L.push('The meeting was chaired by ____________________.', '');
+  L.push('## Attendance and quorum', '');
+  L.push(`- Members on the voter roll: ${rollCount}.`);
+  L.push(`- Members present: ${att.present} (${att.online} by video conferencing, ${att.inPerson} in person). The attendance register, with the time each member joined, is kept with the Society’s records.`);
+  L.push(`- Quorum required: ${need}. ${att.present >= need ? 'The quorum was present.' : 'The quorum was NOT present.'}`);
+  L.push(`- Defaulters ${m.defaultersVote ? 'could vote' : 'could not vote'} at this meeting.`, '');
+  L.push('## Business transacted', '');
+  const ordered = items.slice().sort((a, b) => (a.no || 0) - (b.no || 0) || (a.round || 1) - (b.round || 1));
+  for (const it of ordered) {
+    const r = it.result;
+    L.push(`### Item ${it.no}${it.round > 1 ? ` (re-vote ${it.round - 1})` : ''}: ${it.title}`, '');
+    if (it.text) L.push(it.text, '');
+    if (it.proposer || it.seconder) L.push(`Proposed by ${it.proposer || '____'}${it.seconder ? `, seconded by ${it.seconder}` : ''}.`, '');
+    if (!r) { L.push('Not put to the vote.', ''); continue; }
+    const counts = Object.entries(r.counts || {}).map(([o, n]) => `${o} ${n}`).join(', ');
+    L.push(`Voting: ${counts} (votes cast ${r.cast}: ${r.online || 0} online, ${r.inPerson || 0} in person; members present ${r.present}).`, '');
+    if (r.casting) L.push(`The votes being equal, the Chairman gave a casting vote: ${r.casting.choice}.`, '');
+    if (it.type === 'choice') L.push(r.winner ? `**Resolved that ${r.winner} be chosen.** ${r.text}.` : `**No option was chosen.** ${r.text}.`, '');
+    else L.push(r.passed ? `**${resolvedLine(it.title)}** The resolution was passed: ${r.text.replace(/^Passed: /, '')}.` : `**The resolution was not passed.** ${r.text.replace(/^Not passed: /, '')}.`, '');
+    if (r.tie && !r.casting) L.push('The votes were equal.', '');
+  }
+  L.push('## Close', '');
+  L.push(`The meeting ended at ________.${m.recording ? ` The recording of the meeting: ${m.recording}` : ' The recording of the meeting is kept with the Society’s records.'}`, '');
+  L.push('Secretary: ____________________          Chairman: ____________________');
+  return L.join('\n');
+}
+/** "To adopt the accounts" → "Resolved to adopt the accounts."; any other title → "Resolved: <title>." */
+const resolvedLine = (t) => { const x = String(t).trim().replace(/\.$/, ''); return /^to\s/i.test(x) ? `Resolved ${x.charAt(0).toLowerCase()}${x.slice(1)}.` : `Resolved: ${x}.`; };
+
+/** The light markup of the minutes → safe HTML (everything escaped first). */
+export function minutesHTML(text) {
+  const e = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const inline = (s) => e(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  const out = [];
+  let list = false;
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trimEnd();
+    if (/^- /.test(line)) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline(line.slice(2))}</li>`); continue; }
+    if (list) { out.push('</ul>'); list = false; }
+    if (!line.trim()) continue;
+    const h = line.match(/^(#{1,3}) (.*)$/);
+    if (h) out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`);
+    else out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push('</ul>');
+  return out.join('\n');
+}

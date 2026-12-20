@@ -4168,6 +4168,7 @@ async function loadWebsite() {
   ['committee', 'auditCommittee', 'allDuesOption', 'applications', 'duesNames'].forEach((k) => (sf[k].checked = show[k] === true));
   const cf = $('#contact-form');
   cf.contactNo.value = site.society.contactNo || '';
+  cf.societyEmail.value = site.society.email || '';
   cf.hours.value = site.contact?.hours || '';
 }
 
@@ -4379,7 +4380,7 @@ function wireWebsite() {
     if (committee.some((c) => !c.name && !['Chairman', 'Secretary', 'Treasurer'].includes(c.role))) return setMsg(cf, 'Write the name of each person, or remove the empty row.');
     await busy($('button', cf), async () => {
       try {
-        await saveSite({ committee, society: { ...site.society, contactNo: String(fd.get('contactNo')).trim() }, contact: { ...site.contact, hours: String(fd.get('hours')).trim() } });
+        await saveSite({ committee, society: { ...site.society, contactNo: String(fd.get('contactNo')).trim(), email: String(fd.get('societyEmail') || '').trim() || site.society.email || '' }, contact: { ...site.contact, hours: String(fd.get('hours')).trim() } });
         committeeDraft = structuredClone(committee);
         renderCommitteeRows();
         setMsg(cf, 'Saved. The website and new bills use these details.', true);

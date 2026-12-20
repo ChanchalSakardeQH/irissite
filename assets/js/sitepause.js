@@ -30,7 +30,6 @@ function overlay(st, society) {
     <h2 lang="mr">${esc(st.titleMr || PAUSE_DEFAULT.titleMr)}</h2>
     <p lang="mr">${esc(st.messageMr || PAUSE_DEFAULT.messageMr)}</p>
     ${st.until ? `<p class="sp-until">Expected back by / अपेक्षित वेळ: <strong>${esc(d2(st.until))}</strong></p>` : ''}
-    ${society?.email ? `<p class="sp-contact"><a href="mailto:${esc(society.email)}">${esc(society.email)}</a>${society.contactNo ? ` · <a href="tel:${esc(society.contactNo.replace(/\s/g, ''))}">${esc(society.contactNo)}</a>` : ''}</p>` : ''}
     <p class="sp-admin"><a href="admin.html">Committee sign-in</a></p></div>`;
   document.documentElement.classList.add('paused');
 }

@@ -13,7 +13,7 @@ export const SOCIETY_INFO = {
   short: 'Nyati IRIS',
   regd: 'Regd. No. PNA/PNA/4/HSG (TC)/12415/2012-13 dt. 11th Sep 2012',
   address: 'S.No.3/3, Mohommadwadi, Hadapsar, Pune – 411060',
-  phone: '+91 8605396050',
+  phone: '+91 8605396050',   // society.json → "phone": the one place for the first set-up
   buildings: 'Bellis, Salvia and Yucca'
 };
 
@@ -23,7 +23,7 @@ export const DEFAULT_SITE = {
     name: SOCIETY_INFO.nameCaps,
     regd: SOCIETY_INFO.regd,
     address: SOCIETY_INFO.address,
-    email: 'iris.nyati.society@gmail.com', // the Society's Gmail: owns the Firebase project and the records Drive
+    email: 'iris.nyati.society@gmail.com', // society.json → "email": the Society's Gmail (owns the Firebase project and the records Drive)
     website: 'www.nyatiiris.com',
     contactNo: SOCIETY_INFO.phone   // printed on bills and the Contact page
   },

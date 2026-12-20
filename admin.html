@@ -1453,7 +1453,9 @@
         <div class="form-actions"><button class="btn" type="button" id="committee-add">Add a person</button></div>
         <datalist id="committee-roles"><option value="Chairman"><option value="Vice Chairman"><option value="Secretary"><option value="Joint Secretary"><option value="Treasurer"><option value="Member"><option value="Co-opted member"></datalist>
         <datalist id="committee-units"></datalist>
-        <label>Society contact number (printed on bills)<input type="tel" name="contactNo"></label>
+        <label>Society email <span class="muted">(Contact page, bills, receipts, demand bills, letters)</span><input type="email" name="societyEmail" maxlength="120" autocomplete="off"></label>
+        <label>Society contact number <span class="muted">(Contact page, bills, receipts, demand bills, letters)</span><input type="tel" name="contactNo"></label>
+        <p class="muted small-note">Change them here only: every page and printout takes them from here. (The Google account that holds the records and sends the emails stays the Society’s own Gmail.)</p>
         <label>Office hours<input type="text" name="hours" placeholder="e.g. Sunday 10 am – 12 noon"></label>
         <p class="form-msg" role="alert"></p>
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save contact details</button></div>
@@ -2279,7 +2281,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.12.0</p>
+    <p class="muted mt" id="version-note">Software version 4.12.1</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

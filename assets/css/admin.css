@@ -539,6 +539,7 @@ body.admin .site-nav .who[hidden] { display: none; }
   body.printing-exp[data-print-pane=register] .exp-pane:not([data-pane=register]),
   body.printing-exp[data-print-pane=vouchers] .exp-pane:not([data-pane=vouchers]),
   body.printing-exp[data-print-pane=costs] .exp-pane:not([data-pane=costs]), body.printing-exp #cost-groups-box,
+  body.printing-exp[data-print-pane=liftsgm] .exp-pane:not([data-pane=liftacct]), body.printing-exp[data-print-pane=liftsgm] [data-pane=liftacct] > *:not(#le-box), body.printing-exp[data-print-pane=liftacct] #le-box,
   body.printing-exp[data-print-pane=liftacct] .exp-pane:not([data-pane=liftacct]), body.printing-exp #la-words-box, body.printing-exp #lm-box, body.printing-exp #la-unknown-wrap, body.printing-exp [data-la-tag],
   body.printing-exp[data-print-pane=selfchq] .exp-pane:not([data-pane=selfchq]), body.printing-exp [data-pane=selfchq] .filter-row, body.printing-exp [data-sc-open],
   body.printing-exp [data-reg-open] { display: none !important; }
@@ -626,6 +627,10 @@ tr.br-diff td { background: color-mix(in srgb, var(--warn, #c98a00) 10%, transpa
 /* 4.8.1: lift MSEB bills grid */
 .lm-grid tr.lm-done td { color: var(--muted, #666); }
 .lm-grid input[type=text] { max-width: 8rem; }
+.la-late { color: var(--danger, #a52a2a); font-weight: 600; }
+body.printing-exp[data-print-pane=liftsgm] #le-box details { display: block; } body.printing-exp[data-print-pane=liftsgm] #le-box details > * { display: block; }
+body.printing-exp[data-print-pane=liftsgm] #le-box > summary { display: none; }
+.la-late-note { padding: .5rem .75rem; border-left: 4px solid #c77700; background: color-mix(in srgb, #c77700 8%, transparent); }
 .la-short { padding: .5rem .75rem; border-left: 4px solid var(--danger, #a52a2a); background: color-mix(in srgb, var(--danger, #a52a2a) 7%, transparent); }
 
 /* 4.11.0: receipts month by month; Tally ledger names */

@@ -6,7 +6,7 @@
 import { esc } from './data.js';
 import { fyOf, fyRange, isContra } from './expregister.js';
 import { auditNow } from './audit.js';
-import { METERS, meterOf } from './liftaccount.js';
+import { METERS, meterOf, addSavedMeters } from './liftaccount.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -191,14 +191,16 @@ const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 
 async function load(force = false) {
   if (data && !force) return data;
   const { F, db } = ctx.fb;
-  const [expenses, billSnap, paySnap, unitSnap, gSnap, audSnap] = await Promise.all([
+  const [expenses, billSnap, paySnap, unitSnap, gSnap, audSnap, laSnap] = await Promise.all([
     ctx.loadRegister(force),
     F.getDocs(F.collection(db, 'bills')),
     F.getDocs(F.collection(db, 'payments')),
     F.getDocs(F.collection(db, 'units')),
     F.getDoc(F.doc(db, 'settings', 'costGroups')).catch(() => null),
-    F.getDocs(F.collection(db, 'auditYears')).catch(() => ({ docs: [] }))
+    F.getDocs(F.collection(db, 'auditYears')).catch(() => ({ docs: [] })),
+    F.getDoc(F.doc(db, 'settings', 'liftAccount')).catch(() => null)
   ]);
+  if (laSnap?.exists()) addSavedMeters(laSnap.data().consumers);   // 4.16.0: a lift meter saved by the committee
   if (gSnap?.exists() && Array.isArray(gSnap.data().groups) && gSnap.data().groups.length) groups = gSnap.data().groups;
   const audits = Object.fromEntries(audSnap.docs.map((d) => [d.id, d.data()]).filter(([, v]) => v.incomeExpenditure));
   data = { expenses, bills: billSnap.docs.map((d) => d.data()), payments: paySnap.docs.map((d) => d.data()), units: unitSnap.docs.map((d) => ({ id: d.id, ...d.data() })), audits };

@@ -128,6 +128,8 @@ async function loadFilesCfg() {
 }
 
 const seesAll = () => can('view') || can('approveExpenses') || can('payExpenses');
+/** 4.17.0: a lift's point of contact who does not see all the accounts. */
+const liftContactOnly = () => can('liftContact') && !seesAll();
 
 async function loadList() {
   const { F, db } = ctx.fb;
@@ -240,7 +242,12 @@ export async function loadExpenses() {
   $('.exp-tabs [data-pane=vouchers]').hidden = !seesAll();
   $('.exp-tabs [data-pane=costs]').hidden = !seesAll();
   $('.exp-tabs [data-pane=selfchq]').hidden = !seesAll();
-  $('.exp-tabs [data-pane=liftacct]').hidden = !seesAll();
+  // 4.17.0: a lift's point of contact sees that lift's account (and enters its MSEB bills there)
+  $('.exp-tabs [data-pane=liftacct]').hidden = !(seesAll() || liftContactOnly());
+  if (liftContactOnly()) {
+    const g = ctx.me()?.lift, f = $('#exp-form');
+    f.liftTag.innerHTML = g ? `<option value="${esc(g)}">${esc(liftLabel(g))}</option>` : '<option value="">No lift is set for you yet (ask the committee)</option>';
+  }
   $('.exp-tabs [data-pane=cashbook]').hidden = !can('committee');
   registerDirty();
   $('#exp-not-connected').hidden = Boolean(filesCfg?.scriptUrl);
@@ -531,6 +538,12 @@ async function openExpense(e) {
     ...(s ? [['Paid back', `${esc(s.no)} on ${ddmmyyyy(s.date)} · ${PAY_MODES[s.mode] || s.mode}${s.ref ? ` · ${esc(s.ref)}` : ''} · ${money(s.amount)} for ${s.expenseIds.length} bill${s.expenseIds.length === 1 ? '' : 's'}`]] : []),
     ['Added by', `${esc(e.submittedByName || '')}${e.submittedByRole ? ` (${esc(e.submittedByRole)})` : ''} · ${whenLong(e.submittedAt)}`],
     ...(e.decidedAt ? [['Decided by', `${esc(e.decidedByName || '')} · ${whenLong(e.decidedAt)}`]] : []),
+    ...(e.status === 'submitted' && e.liftTag?.kind === 'Electricity' && seesAll() ? (() => {
+      // 4.17.0: an MSEB bill entered by a lift's point of contact may already be in the expenses (bank book, Tally)
+      const twin = list.find((x) => x.id !== e.id && x.status === 'approved' && Math.abs(Number(x.amount) - Number(e.amount)) < 1 && /mseb|msedcl|electric/i.test(`${x.payee} ${x.category} ${x.description}`)
+        && Math.abs(Date.parse(x.date) - Date.parse(e.date)) <= 20 * 864e5);
+      return twin ? [['Check', `<strong class="cr-overdue">Possibly already recorded:</strong> ${ddmmyyyy(twin.date)} · ${esc(twin.payee)} · ${money(twin.amount)}${twin.voucherNo ? ` · voucher ${esc(twin.voucherNo)}` : ''}. If it is the same payment, reject this one and tag that one for the lift (Lift account → Tag).`]] : [];
+    })() : []),
     ...(e.recovery ? [['Recovered from', `${esc(e.recovery.liftName || e.recovery.lift)}: ${e.recovery.units} units × ${money(e.recovery.perUnit)}, from the ${esc(monthName(e.recovery.startMonth))} bill${e.recovery.instalments > 1 ? ` over ${e.recovery.instalments} months` : ''}`]] : [])
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   // Lines of the same bill sheet

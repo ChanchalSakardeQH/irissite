@@ -9,6 +9,8 @@ import { LIFT_GROUPS, LIFT_ALL, LIFT_KINDS, liftsOf, liftLabel, liftGroupFor } f
 import { fyOf, fyRange, isContra } from './expregister.js';
 import { auditNow } from './audit.js';
 import { askApproval } from './help.js';
+import { initLiftPower, renderLiftPower } from './liftpower.js';
+import { billApproversNow, loadBillRuns, openBillRun } from './billruns.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -102,7 +104,7 @@ export function spendingFor(g, { register = [], liftExp = [], units = [], words 
       ...(late && e.liftTag?.bill != null ? { bill: r2(Number(e.liftTag.bill) * f), late: r2(late * f) } : {}) });
   }
   for (const x of liftExp) {
-    if (x.expenseId || !x.date) continue;          // recorded in the expenses too: counted there
+    if (x.expenseId || !x.date || x.power) continue;   // recorded in the expenses too: counted there (4.17.0: or an electricity recovery)
     const f = share(x.lift);
     if (!f) continue;
     out.push({ date: x.date, amount: r2(Number(x.amount) * f), kind: KINDS.includes(x.kind) ? x.kind : 'Other',
@@ -112,13 +114,15 @@ export function spendingFor(g, { register = [], liftExp = [], units = [], words 
 }
 
 /** What lift g's units were billed for it: [{ date, month, code, amount }] (lift charge, lift repairs / AMC shared). */
-export function billedFor(g, { bills = [], units = [] }) {
+export function billedFor(g, { bills = [], units = [], liftBills = [] }) {
   const lift = new Map(units.map((u) => [u.id, liftGroupFor(u)]));
   const out = [];
   for (const b of bills) {
     if (lift.get(b.unitId) !== g) continue;
-    for (const l of b.lines || []) if (['lift', 'liftRepairs'].includes(l.code) && Number(l.amount)) out.push({ date: b.billDate || `${b.month}-01`, month: b.month, code: l.code, amount: r2(l.amount) });
+    for (const l of b.lines || []) if (['lift', 'liftRepairs', 'liftPower'].includes(l.code) && Number(l.amount)) out.push({ date: b.billDate || `${b.month}-01`, month: b.month, code: l.code, amount: r2(l.amount) });
   }
+  // 4.17.0: separate lift electricity bills
+  for (const b of liftBills) if (b.lift === g && Number(b.amount)) out.push({ date: b.billDate, month: b.billDate.slice(0, 7), code: 'liftPower', amount: r2(b.amount) });
   return out;
 }
 
@@ -345,7 +349,7 @@ export function matchOf(row, register, used = new Set(), g = '') {
 
 /* ---------------- the Expenses page tab ---------------- */
 
-let ctx = null, data = null, words = defaultWords(), tagging = null, consumers = {};
+let ctx = null, data = null, words = defaultWords(), tagging = null, consumers = {}, pending = [];
 const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 export function initLiftAccount(c) {
   ctx = c;
@@ -373,27 +377,40 @@ export function initLiftAccount(c) {
   $('#lm-rows').addEventListener('input', lmTotal);
   $('#la-lift').addEventListener('change', () => { $('#lm-grid-wrap').hidden = true; fillConsumer(); });
   $('#la-tag-form').addEventListener('submit', saveTag);
+  // 4.17.0: lift electricity recovered from the lift's units, once the General Body decides
+  initLiftPower({ ...c, askApproval, auditNow, reload: () => renderLiftAccount(true), billApprovers: billApproversNow,
+    openRun: async (id) => { location.hash = '#bills'; await new Promise((r) => setTimeout(r, 900)); await loadBillRuns(); await openBillRun(id); } });
   $('#la-tag-cancel').addEventListener('click', () => $('#la-tag-dialog').close());
   $('#la-tag-form [name=lift]').innerHTML = `${Object.entries(LIFT_GROUPS).map(([g, n]) => `<option value="${esc(g)}">${esc(n)}</option>`).join('')}
     ${Object.keys(LIFT_GROUPS).length > 1 ? `<option value="${esc(LIFT_ALL)}">${esc(liftLabel(LIFT_ALL))} (shared)</option>` : ''}<option value="none">Not a lift expense</option>`;
   $('#la-tag-form [name=kind]').innerHTML = KINDS.map((k) => `<option>${esc(k)}</option>`).join('');
 }
 
+/** 4.17.0: a lift's point of contact without access to all the accounts: sees and enters only that lift. */
+const limited = () => !ctx.can('view') && ctx.can('liftContact');
 export async function renderLiftAccount(force = false) {
   $('#la-body').innerHTML = '<p class="muted">Reading the bills, the expenses and the lift register…</p>';
+  if (limited()) return renderLimited();
   try {
     const { F, db } = ctx.fb;
-    const [register, billSnap, liftSnap, unitSnap, wSnap, audSnap] = await Promise.all([
+    const pendSnap = await F.getDocs(F.query(F.collection(db, 'expenses'), F.where('status', '==', 'submitted'))).catch(() => ({ docs: [] }));
+    pending = pendSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const [register, billSnap, liftSnap, unitSnap, wSnap, audSnap, lbSnap, bsSnap] = await Promise.all([
       ctx.loadRegister(force),
       F.getDocs(F.collection(db, 'bills')),
       F.getDocs(F.collection(db, 'liftExpenses')).catch(() => ({ docs: [] })),
       F.getDocs(F.collection(db, 'units')),
       F.getDoc(F.doc(db, 'settings', 'liftAccount')).catch(() => null),
-      F.getDocs(F.collection(db, 'auditYears')).catch(() => ({ docs: [] }))
+      F.getDocs(F.collection(db, 'auditYears')).catch(() => ({ docs: [] })),
+      F.getDocs(F.collection(db, 'liftBills')).catch(() => ({ docs: [] })),
+      F.getDoc(F.doc(db, 'settings', 'billing')).catch(() => null)
     ]);
     if (wSnap?.exists() && wSnap.data().words) words = { ...defaultWords(), ...wSnap.data().words };
     data = { register, bills: billSnap.docs.map((d) => d.data()), liftExp: liftSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
-      units: unitSnap.docs.map((d) => ({ id: d.id, ...d.data() })), audits: Object.fromEntries(audSnap.docs.map((d) => [d.id, d.data()])) };
+      units: unitSnap.docs.map((d) => ({ id: d.id, ...d.data() })), audits: Object.fromEntries(audSnap.docs.map((d) => [d.id, d.data()])),
+      liftBills: lbSnap.docs.map((d) => ({ id: d.id, ...d.data() })) };
+    const bs = bsSnap?.exists() ? bsSnap.data() : {};
+    data.lastBilled = bs.lastBilledMonth || bs.lastRun?.month || '';
     const sel = $('#la-fy'), cur = sel.value;
     const years = fyRange([...data.register.filter((e) => e.date), ...data.bills.map((b) => ({ date: b.billDate || `${b.month}-01` }))], '2011-12', today());
     sel.innerHTML = `<option value="">All years</option>${years.map((y) => `<option value="${y}"${y === cur ? ' selected' : ''}>FY ${y}</option>`).join('')}`;
@@ -410,7 +427,84 @@ export async function renderLiftAccount(force = false) {
     if (!lf.from.value) { lf.from.value = '2018-04'; lf.to.value = new Date(Date.now() + 5.5 * 3600000 - 28 * 864e5).toISOString().slice(0, 7); }
     fillConsumer();
     render();
+    $('#lp-box').hidden = false;
+    await renderContacts();
+    await renderLiftPower(data, words, data.lastBilled).catch((err) => { $('#lp-body').textContent = ctx.errorText(err); });
   } catch (err) { $('#la-body').textContent = ctx.errorText(err); }
+}
+
+/** The lift's own expenses (tagged for it) and one's own entries: what its point of contact may read. */
+async function renderLimited() {
+  const { F, db } = ctx.fb, g = ctx.me()?.lift || '';
+  for (const id of ['#lp-box', '#la-unknown-wrap']) $(id).hidden = true;
+  if (!g || !LIFT_GROUPS[g]) {
+    $('#la-body').innerHTML = '<p class="muted">The committee has not yet set which lift you are the point of contact for (Expenses → Lift account → Points of contact).</p>';
+    for (const id of ['#lm-box', '#le-box', '#la-words-box']) $(id).hidden = true;
+    return;
+  }
+  try {
+    const col = F.collection(db, 'expenses');
+    const [tagged, mine, wSnap] = await Promise.all([F.getDocs(F.query(col, F.where('liftTag.lift', '==', g))), F.getDocs(F.query(col, F.where('submittedBy', '==', ctx.uid()))),
+      F.getDoc(F.doc(db, 'settings', 'liftAccount')).catch(() => null)]);
+    const all = new Map([...tagged.docs, ...mine.docs].map((d) => [d.id, { id: d.id, ...d.data() }]));
+    const list = [...all.values()];
+    pending = list.filter((e) => e.status === 'submitted');
+    if (wSnap?.exists() && wSnap.data().words) words = { ...defaultWords(), ...wSnap.data().words };
+    consumers = wSnap?.exists() ? wSnap.data().consumers || {} : {};
+    addSavedMeters(consumers);
+    data = { register: list.filter((e) => e.status === 'approved'), bills: [], liftExp: [], units: [], audits: {}, liftBills: [], lastBilled: '' };
+    $('#la-lift').innerHTML = `<option value="${esc(g)}">${esc(liftLabel(g))}</option>`;
+    const sel = $('#la-fy'), cur = sel.value;
+    sel.innerHTML = `<option value="">All years</option>${fyRange(data.register.filter((e) => e.date), '2011-12', today()).map((y) => `<option value="${y}"${y === cur ? ' selected' : ''}>FY ${y}</option>`).join('')}`;
+    if (!$('#le-to').value) { const to = monthsBetween('2000-01', today().slice(0, 7)).slice(-2)[0]; $('#le-to').value = to; $('#le-from').value = monthsBetween('2000-01', to).slice(-12)[0]; }
+    renderWords();
+    $('#lm-box').hidden = false;
+    const lf = $('#lm-form');
+    if (!lf.from.value) { lf.from.value = monthsBetween('2000-01', today().slice(0, 7)).slice(-7)[0]; lf.to.value = monthsBetween('2000-01', today().slice(0, 7)).slice(-2)[0]; }
+    fillConsumer();
+    render();
+    $('#la-contact-note').hidden = false;
+    $('#la-contact-note').innerHTML = `You are the point of contact for the <strong>${esc(liftLabel(g))}</strong>. Enter its MSEB bills below (month by month) and its AMC and repair bills in <em>Add expense</em>; the committee approves them. ${pending.length ? `${pending.length} of your entries are waiting for approval.` : ''}`;
+  } catch (err) { $('#la-body').textContent = ctx.errorText(err); }
+}
+
+/* ---------- 4.17.0: points of contact (one per lift) ---------- */
+let contacts = {}, admins = [];
+async function renderContacts() {
+  const { F, db } = ctx.fb;
+  const s = await F.getDoc(F.doc(db, 'settings', 'liftAccount')).catch(() => null);
+  contacts = s?.exists() ? s.data().contacts || {} : {};
+  const box = $('#la-contacts');
+  const names = Object.entries(LIFT_GROUPS).map(([g, n]) => `${esc(n)}: <strong>${esc(contacts[g]?.name || 'not set')}</strong>`).join(' · ');
+  if (!ctx.can('committee')) { box.innerHTML = `<p class="small-note">Points of contact: ${names}</p>`; return; }
+  try { admins = (await F.getDocs(F.collection(db, 'admins'))).docs.map((d) => ({ uid: d.id, ...d.data() })).filter((a) => a.active !== false); } catch { admins = []; }
+  box.innerHTML = `<details class="callout"><summary>Points of contact: ${names}</summary>
+    <form class="form form-grid" id="la-contacts-form" onsubmit="return false">
+      <p class="muted small-note" style="grid-column:1/-1">One person per lift who enters its MSEB, AMC and repair bills regularly; the committee approves them. Pick a committee member, or a member of the lift’s wing added under Staff with the role <em>Lift point of contact</em> (they then see only that lift). Changed any time.</p>
+      ${Object.entries(LIFT_GROUPS).map(([g, n]) => `<label>${esc(n)}<select name="c_${esc(g)}"><option value="">Nobody</option>${admins.map((a) => `<option value="${esc(a.uid)}"${contacts[g]?.uid === a.uid ? ' selected' : ''}>${esc(a.name || a.email)} (${esc(a.role || a.kind)})</option>`).join('')}</select></label>`).join('')}
+      <p class="form-msg" role="alert" style="grid-column:1/-1"></p>
+      <div class="form-actions" style="grid-column:1/-1"><button class="btn btn-small" type="button" id="la-contacts-save">Save the points of contact</button></div></form></details>`;
+  $('#la-contacts-save').addEventListener('click', saveContacts);
+}
+async function saveContacts() {
+  const f = $('#la-contacts-form'), { F, db } = ctx.fb;
+  const next = {};
+  for (const g of Object.keys(LIFT_GROUPS)) { const uid = f[`c_${g}`].value, a = admins.find((x) => x.uid === uid); if (a) next[g] = { uid, name: a.name || a.email, role: a.role || '' }; }
+  const lifts = Object.values(next).map((c) => c.uid);
+  if (new Set(lifts).size !== lifts.length) return ctx.setMsg(f, 'One person can be the point of contact for one lift only.');
+  await ctx.busy($('#la-contacts-save'), async () => {
+    try {
+      // a staff member chosen gets the lift (and the access); one no longer chosen loses it
+      for (const a of admins.filter((x) => x.kind === 'staff')) {
+        const g = Object.keys(next).find((k) => next[k].uid === a.uid) || '';
+        if ((a.lift || '') === g && Boolean(a.perms?.liftContact) === Boolean(g)) continue;
+        await F.updateDoc(F.doc(db, 'admins', a.uid), { lift: g, perms: { ...(a.perms || {}), liftContact: Boolean(g), ...(g ? { submitExpenses: true } : {}) } });
+      }
+      await F.setDoc(F.doc(db, 'settings', 'liftAccount'), { contacts: next, updatedBy: ctx.uid(), updatedAt: F.serverTimestamp() }, { merge: true });
+      await auditNow(ctx.fb, { action: 'settings.liftAccount', detail: `Lift points of contact: ${Object.keys(LIFT_GROUPS).map((g) => `${liftLabel(g)}: ${next[g]?.name || 'nobody'}`).join('; ')}` }).catch(() => {});
+      await renderContacts();
+    } catch (err) { ctx.setMsg(f, esc(ctx.errorText(err))); }
+  });
 }
 function view(g) {
   return { billed: billedFor(g, data), spent: spendingFor(g, { ...data, words }), units: data.units };
@@ -418,7 +512,10 @@ function view(g) {
 function render() {
   if (!data) return;
   const g = $('#la-lift').value, fy = $('#la-fy').value, v = view(g);
-  $('#la-body').innerHTML = reportHTML(g, { ...v, audits: data.audits, fy, today: today() });
+  $('#la-body').innerHTML = limited()
+    // 4.17.0: the point of contact sees what is spent on the lift, not what the members are billed
+    ? `<p class="muted">What is spent on the ${esc(liftLabel(g))} (approved), as listed below. What the members are billed for it is seen by the committee.</p>`
+    : reportHTML(g, { ...v, audits: data.audits, fy, today: today() });
   const shown = v.spent.filter((s) => !fy || fyOf(s.date) === fy);
   $('#la-entries').innerHTML = entriesHTML(shown, { canTag: canTag() });
   const unknown = data.register.filter((e) => e.status === 'approved' && !isContra(e) && liftOf(e, words) === '?');
@@ -432,7 +529,8 @@ function renderElectricity() {
   if (!data) return;
   const from = $('#le-from').value, to = $('#le-to').value;
   if (!from || !to || from > to) { $('#le-body').innerHTML = '<p class="muted">Choose the first and the last bill month.</p>'; return; }
-  $('#le-body').innerHTML = electricityHTML(electricityFigures({ ...data, words, from, to }), { from, to });
+  const figs = electricityFigures({ ...data, words, from, to }).filter((x) => !limited() || x.g === ctx.me()?.lift);
+  $('#le-body').innerHTML = electricityHTML(figs, { from, to });
 }
 const canTag = () => ctx.can('committee') || ctx.can('approveExpenses') || ctx.can('liftExpenses');
 
@@ -512,8 +610,15 @@ function listMonths() {
   const f = $('#lm-form'), g = $('#la-lift').value;
   if (!f.from.value || !f.to.value || f.from.value > f.to.value) return ctx.setMsg(f, 'Choose the first and the last bill month.');
   const months = monthsBetween(f.from.value, f.to.value);
+  const lim = limited();
   $('#lm-rows').innerHTML = months.map((m) => {
     const rec = recordedFor(g, m, data.register);
+    // 4.17.0: entered and waiting for the committee's approval (e.g. by the lift's point of contact)
+    const wait = !rec && pending.find((e) => e.liftTag?.lift === g && e.liftTag?.kind === 'Electricity' && e.liftTag?.month === m);
+    if (wait || (rec && lim)) {
+      return `<tr data-m="${m}" class="lm-done lm-wait"><td>${esc(new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }))}</td>
+        <td colspan="8">${wait ? `entered ₹${rs.format(wait.amount)} by ${esc(wait.submittedByName || '')}: <strong>waiting for approval</strong>` : `recorded ₹${rs.format(rec.amount)}`}</td></tr>`;
+    }
     // 4.15.0: a bill already recorded keeps its month, date and mode; its bill amount (and, for a line entered here or
     // from the cash book, the amount paid and the cheque no.) can still be corrected, e.g. to add the late payment.
     const cb = rec?.source === 'cashbook', bill = rec ? (rec.liftTag?.bill != null ? Number(rec.liftTag.bill) : Number(rec.amount)) : '';
@@ -563,7 +668,7 @@ function readRows() {
 }
 /** 4.15.0: bills already recorded whose bill amount, amount paid or cheque no. was changed in the grid. */
 function readChanges() {
-  return $$('#lm-rows tr.lm-done[data-id]').map((tr) => {
+  return $$('#lm-rows tr.lm-done[data-id]:not(.lm-wait)').map((tr) => {
     const v = (n) => tr.querySelector(`[name=${n}]`), cb = tr.dataset.cb === '1';
     const bill = num(v('amount').value), paid = cb ? num(v('paid').value) : num(v('paid').dataset.was), ref = cb ? v('ref').value.trim() : '';
     const changed = bill !== num(v('amount').dataset.was) || (cb && (paid !== num(v('paid').dataset.was) || ref !== (v('ref').dataset.was || '')));
@@ -571,7 +676,7 @@ function readChanges() {
   }).filter(Boolean);
 }
 function lmTotal() {
-  for (const tr of $$('#lm-rows tr[data-m]')) {
+  for (const tr of $$('#lm-rows tr[data-m]:not(.lm-wait)')) {
     const bill = num(tr.querySelector('[name=amount]').value), paid = num(tr.querySelector('[name=paid]').value) || bill, d = Math.round(paid - bill);
     tr.querySelector('.lm-late').innerHTML = bill && d ? `<span class="${d > 0 ? 'la-late' : ''}">${d > 0 ? '+' : '−'} ${rs.format(Math.abs(d))}</span>` : '';
   }
@@ -580,6 +685,33 @@ function lmTotal() {
     ch.length ? `${ch.length} correction${ch.length === 1 ? '' : 's'}` : '', late ? `₹ ${rs.format(Math.round(late))} more for late payment` : ''].filter(Boolean).join(' · ');
 }
 
+/** 4.17.0: the lift's point of contact: each bill goes to the committee for approval (no matching, no corrections). */
+async function submitBills(f, g, rows, consumer) {
+  const why = await askApproval({ title: `Send ${rows.length} MSEB bill${rows.length === 1 ? '' : 's'} of the ${liftLabel(g)} for approval`,
+    facts: [['Months', `${rows[0].month} to ${rows[rows.length - 1].month}`], ['Total paid', `₹ ${rs.format(Math.round(rows.reduce((s, r) => s + r.paid, 0)))}`]],
+    action: 'Send for approval', note: 'The committee checks each against the bank and approves it.' });
+  if (!why) return;
+  await ctx.busy($('#lm-save'), async () => {
+    try {
+      const { F, db } = ctx.fb, me = ctx.me(), uid = ctx.uid(), label = liftLabel(g);
+      for (const p of rows) {
+        const date = p.paidOn || monthEnd(p.month);
+        const mon = new Date(`${p.month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+        const ref = await F.addDoc(F.collection(db, 'expenses'), {
+          date, month: date.slice(0, 7), fy: fyOf(date), amount: Math.round(p.paid * 100) / 100, category: 'Lift electricity (MSEB)', payee: 'MSEDCL',
+          description: `${label} MSEB bill for ${mon}${consumer ? `, consumer no. ${consumer}` : ''}${p.units ? `, ${p.units} units` : ''}${lateWords(p.amount, p.paid)}`.slice(0, 500),
+          billNo: '', paidBy: 'society', payMode: p.mode, payRef: p.mode === 'cash' ? '' : p.ref.slice(0, 60), files: [], liftTag: msebTag(g, p.month, p.amount, p.paid), origin: `liftmseb:${g}:${p.month}`,
+          status: 'submitted', submittedBy: uid, submittedByName: me?.name || '', submittedByRole: me?.role || '', submittedAt: F.serverTimestamp() });
+        await F.addDoc(F.collection(db, 'expenses', ref.id, 'log'), { action: 'entered by the lift’s point of contact', text: `${label}, ${mon}: ${why}`.slice(0, 300), by: uid, byName: me?.name || '', at: F.serverTimestamp() });
+      }
+      await auditNow(ctx.fb, { action: 'lift.mseb', count: rows.length, amount: Math.round(rows.reduce((s, p) => s + p.paid, 0)),
+        detail: `${label} MSEB bills ${rows[0].month} to ${rows[rows.length - 1].month} sent for approval by the point of contact (${why})`.slice(0, 500) }).catch(() => {});
+      ctx.setMsg(f, `${rows.length} bill${rows.length === 1 ? '' : 's'} sent for approval.`, true);
+      await renderLiftAccount(true);
+      listMonths();
+    } catch (err) { ctx.setMsg(f, esc(ctx.errorText(err))); }
+  });
+}
 async function saveBills(ev) {
   ev.preventDefault();
   const f = ev.currentTarget, g = $('#la-lift').value, rows = readRows(), changes = readChanges();
@@ -592,6 +724,7 @@ async function saveBills(ev) {
   const bad = rows.filter((r) => r.paidOn && r.paidOn > today_);
   if (bad.length) return ctx.setMsg(f, `A payment date is in the future: ${bad.map((r) => r.month).join(', ')}.`);
   const consumer = f.consumer.value.trim();
+  if (limited()) return submitBills(f, g, rows, consumer);
   const used = new Set();
   // the payment in the bank (or the expenses) is the amount paid, so that is what is matched
   const plan = rows.map((r) => { const m = matchOf({ ...r, amount: r.paid }, data.register, used, g); if (m) used.add(m.id); return { ...r, match: m }; });

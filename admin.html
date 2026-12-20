@@ -1828,6 +1828,8 @@
         <h2>Lift account</h2>
         <p class="print-only" id="la-print-head"></p>
         <p class="muted">For each lift: what its units were billed for it (the fixed yearly lift charge, and the lift repairs and AMC shared out in the bills) against everything spent on it: its electricity (MSEB bills of the lift meter), the AMC, repairs, parts, licence and inspection. Spent = the approved expenses for that lift (tagged, or picked out by the lift’s words below), and the lift expenses recorded only in the Lift register. Every entry is listed underneath.</p>
+        <p class="callout" id="la-contact-note" hidden></p>
+        <div id="la-contacts"></div>
         <form class="filter-row" onsubmit="return false">
           <label>Lift<select id="la-lift"></select></label>
           <label>Financial year<select id="la-fy"><option value="">All years</option></select></label>
@@ -1851,6 +1853,10 @@
             <button class="btn btn-small" type="button" id="le-csv">Export CSV</button>
           </form>
           <div id="le-body"></div>
+        </details>
+        <details class="callout mt" id="lp-box" hidden><summary>Recover the lift electricity from the lift’s units (after the General Body’s decision)</summary>
+          <p class="muted small-note">Prepare how each lift’s MSEB bills will be recovered from the units it serves, then switch it on with the General Body’s resolution. <strong>A line in the monthly maintenance bill</strong> adds “Lift Electricity (MSEB, shared)” to those units’ monthly bills; <strong>separate lift electricity bills</strong> (LE/…) are made, reviewed and approved like the monthly bills and added to the units’ accounts. The other charges passed by the AGM are not changed. What is recovered is listed under Lift → Lift expenses.</p>
+          <div id="lp-body"></div>
         </details>
         <details class="callout mt" id="lm-box"><summary>Enter the lift’s MSEB bills, month by month</summary>
           <form id="lm-form" class="form" novalidate>
@@ -2340,7 +2346,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.16.0</p>
+    <p class="muted mt" id="version-note">Software version 4.17.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

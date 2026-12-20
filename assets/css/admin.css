@@ -671,3 +671,10 @@ body.printing-exp[data-print-pane=liftsgm] #le-box > summary { display: none; }
 .mt-tie { margin-top: .5rem; padding: .5rem .7rem; border-radius: var(--radius); background: #FFF1D6; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 .mt-min-text { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88rem; line-height: 1.45; }
 .mt-no .sub { display: block; font-size: .7rem; font-weight: 600; }
+
+/* 4.17.0: lift electricity recovery */
+.lp-card { border: 1px solid var(--line, #ccd); border-radius: 8px; padding: .6rem .9rem; margin: .6rem 0; background: var(--card, #fff); }
+.lp-card h4 { margin: .2rem 0 .5rem; }
+.lp-status { font-size: .8rem; font-weight: 600; padding: .1rem .5rem; border-radius: 999px; background: #eceff4; margin-left: .4rem; }
+.lp-on .lp-status { background: #dff3e4; color: #145c2c; } .lp-stopped .lp-status { background: #fbe3e3; color: #8a1c1c; }
+.lift-bill .lb-title { text-align: center; margin: .6rem 0; }

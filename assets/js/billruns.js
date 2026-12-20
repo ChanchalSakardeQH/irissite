@@ -10,6 +10,8 @@ import { auditNow } from './audit.js';
 import { driveCall, driveReady, loadDriveCfg } from './drive.js';
 import { addHelp } from './help.js';
 import { publishDemandRun } from './demandbills.js';
+import { publishLiftRun } from './liftpower.js';
+import { liftLabel } from './billing-core.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -71,7 +73,7 @@ export function runCsv(run, rows) {
   const lines = rows.map((r) => [r.unit, r.name, r.billNo, r.arrears, ...codes.map((c) => amountOf(r, c)), r.current, r.total]);
   const t = run.totals || {};
   lines.push(['Total', '', '', t.arrears, ...codes.map((c) => (t.byCode || {})[c] || 0), t.current, t.total]);
-  return [[`${monthLabel(run.month)} bills, version ${run.version} (${STATUS[run.status] || run.status})`], head, ...lines]
+  return [[`${run.kind === 'lift' ? `${liftLabel(run.lift)} electricity bills dated ${dmy(run.billDate)}, up to ${monthLabel(run.upTo)}` : `${monthLabel(run.month)} bills`}, version ${run.version} (${STATUS[run.status] || run.status})`], head, ...lines]
     .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
 }
 
@@ -162,7 +164,7 @@ function renderList() {
   const pending = runs.filter((r) => r.status === 'draft' || r.status === 'approved').length;
   $('#br-count').textContent = pending ? `(${pending} waiting)` : '';
   $('#br-list').innerHTML = list.length ? `<div class="table-scroll"><table class="br-table"><thead><tr><th>Month</th><th>Version</th><th>Made</th><th class="num">Units</th><th class="num">This month (₹)</th><th class="num">Total due (₹)</th><th>Status</th><th>Approvals</th><th></th></tr></thead><tbody>
-    ${list.map((r) => `<tr class="br-${esc(r.status)}${open?.id === r.id ? ' on' : ''}"><td>${esc(monthLabel(r.month))}${r.kind === 'demand' ? `<span class="sub">Demand bills, ${dmy(r.billDate)}</span>` : ''}</td><td>v${r.version}${r.note ? `<span class="sub">${esc(r.note)}</span>` : ''}</td>
+    ${list.map((r) => `<tr class="br-${esc(r.status)}${open?.id === r.id ? ' on' : ''}"><td>${esc(monthLabel(r.month))}${r.kind === 'demand' ? `<span class="sub">Demand bills, ${dmy(r.billDate)}</span>` : r.kind === 'lift' ? `<span class="sub">${esc(liftLabel(r.lift))} electricity bills, ${dmy(r.billDate)}</span>` : ''}</td><td>v${r.version}${r.note ? `<span class="sub">${esc(r.note)}</span>` : ''}</td>
       <td>${esc(when(r.createdAt))}<span class="sub">${esc(r.createdByName || (r.source === 'scheduler' ? 'Monthly schedule' : ''))}</span></td>
       <td class="num">${r.totals?.units ?? ''}</td><td class="num">${r.kind === 'demand' ? `<span class="sub">interest if unpaid ₹${fmt(r.totals?.interest)}</span>` : fmt(r.totals?.current)}</td><td class="num">${fmt(r.totals?.total)}</td>
       <td>${esc(STATUS[r.status] || r.status)}</td><td>${chips(r)}</td><td><button class="btn btn-small" type="button" data-br-open="${esc(r.id)}">Open</button></td></tr>`).join('')}</tbody></table></div>`
@@ -177,10 +179,10 @@ async function openRun(id) {
   cmpRows = null; cmpLabel = '';
   runs = runs.map((r) => (r.id === id ? open : r));
   renderList();
-  const others = runs.filter((r) => r.month === open.month && r.id !== id && (r.kind === 'demand') === (open.kind === 'demand'));
+  const others = runs.filter((r) => r.month === open.month && r.id !== id && (r.kind || '') === (open.kind || '') && (r.lift || '') === (open.lift || ''));
   const prev = addMonths(open.month, -1);
-  $('#br-compare').closest('.filter-row').hidden = open.kind === 'demand';
-  $('#br-compare').innerHTML = open.kind === 'demand' ? '' : `<option value="">Compare with…</option>${others.map((r) => `<option value="run:${esc(r.id)}">${esc(monthLabel(r.month))} version ${r.version} (${esc(STATUS[r.status] || r.status)})</option>`).join('')}
+  $('#br-compare').closest('.filter-row').hidden = Boolean(open.kind);
+  $('#br-compare').innerHTML = open.kind ? '' : `<option value="">Compare with…</option>${others.map((r) => `<option value="run:${esc(r.id)}">${esc(monthLabel(r.month))} version ${r.version} (${esc(STATUS[r.status] || r.status)})</option>`).join('')}
     <option value="bills:${prev}">Published bills of ${esc(monthLabel(prev))}</option><option value="bills:${open.month}">Bills of ${esc(monthLabel(open.month))} already published</option>`;
   renderView();
   $('#br-view').hidden = false;
@@ -189,7 +191,7 @@ async function openRun(id) {
 function closeRun() { open = null; $('#br-view').hidden = true; renderList(); }
 
 const mine = () => roleKey(ctx.me()?.role);
-const kindTitle = (r) => (r.kind === 'demand' ? `Demand bills dated ${dmy(r.billDate)}` : `${monthLabel(r.month)} bills`);
+const kindTitle = (r) => (r.kind === 'demand' ? `Demand bills dated ${dmy(r.billDate)}` : r.kind === 'lift' ? `${liftLabel(r.lift)} electricity bills dated ${dmy(r.billDate)}` : `${monthLabel(r.month)} bills`);
 function renderView() {
   if (open.kind === 'demand') return renderDemandView();
   const r = open, s = r.settings || {}, codes = codesOf(rows), t = r.totals || {};
@@ -197,16 +199,17 @@ function renderView() {
   const canApprove = r.status === 'draft' && key && (r.required || []).includes(key) && !(r.approvals || {})[key];
   const canReturn = ['draft', 'approved'].includes(r.status) && ((key && (r.required || []).includes(key)) || ctx.can('generateBills') || isWA);
   const allIn = (r.required || []).every((k) => (r.approvals || {})[k]);
-  $('#br-head').innerHTML = `<h3>${esc(monthLabel(r.month))} bills · version ${r.version} <span class="br-status br-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></h3>
+  $('#br-head').innerHTML = `<h3>${esc(kindTitle(r))} · version ${r.version} <span class="br-status br-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></h3>
     <dl class="facts br-facts"><dt>Bill date</dt><dd>${dmy(r.billDate)}</dd><dt>Due date</dt><dd>${dmy(r.dueDate)}</dd><dt>Units</dt><dd>${t.units}${r.already ? ` (${r.already} already billed this month, left out)` : ''}</dd>
       <dt>This month</dt><dd>₹ ${fmt(t.current)}</dd><dt>Total due</dt><dd>₹ ${fmt(t.total)}</dd><dt>Made</dt><dd>${esc(when(r.createdAt))}, ${esc(r.createdByName || (r.source === 'scheduler' ? 'monthly schedule' : ''))}</dd>
       ${r.note ? `<dt>Note</dt><dd>${esc(r.note)}</dd>` : ''}
-      <dt>Worked out with</dt><dd>${esc(s.method === 'mmc' ? 'Model bye-law heads' : 'AGM rates')}; interest ${esc(String(s.interestRatePA ?? ''))}% p.a.${(r.extras || []).length ? `; extra: ${r.extras.map((x) => `${esc(LABEL[x.code] || x.code)} ₹${fmt(x.amount)}`).join(', ')}` : ''}</dd></dl>
+      ${r.kind === 'lift' ? `<dt>Recovers</dt><dd>${esc(liftLabel(r.lift))} MSEB bills shared equally, up to ${esc(monthLabel(r.upTo))}${r.basis === 'paid' ? ' (as paid, late payment included)' : ' (bill amounts)'}</dd><dt>Resolution</dt><dd>${esc(r.resolution || '')}</dd>`
+        : `<dt>Worked out with</dt><dd>${esc(s.method === 'mmc' ? 'Model bye-law heads' : 'AGM rates')}; interest ${esc(String(s.interestRatePA ?? ''))}% p.a.${(r.extras || []).length ? `; extra: ${r.extras.map((x) => `${esc(LABEL[x.code] || x.code)} ₹${fmt(x.amount)}`).join(', ')}` : ''}</dd>`}</dl>
     <div class="br-approvals">${(r.required || []).map((k) => { const a = (r.approvals || {})[k], label = APPROVERS.find(([x]) => x === k)?.[1] || k;
       return `<div class="br-ap ${a ? 'ok' : ''}"><strong>${esc(label)}</strong> ${a ? `approved: ${esc(a.name)}, ${esc(when(a.at))}<span class="sub">“${esc(a.reason)}”</span>` : '<span class="muted">waiting</span>'}</div>`; }).join('')}
       ${r.returned ? `<div class="br-ap bad"><strong>${r.status === 'discarded' ? 'Discarded' : 'Returned'}</strong> by ${esc(r.returned.byName)} (${esc(r.returned.role || '')}), ${esc(when(r.returned.at))}<span class="sub">“${esc(r.returned.reason)}”</span></div>` : ''}
       ${r.notifiedAt ? `<div class="br-ap ok"><strong>Email</strong> sent to the Society’s address, ${esc(when(r.notifiedAt))}</div>` : ''}
-      ${r.publishedAt ? `<div class="br-ap ok"><strong>Published</strong> by ${esc(r.publishedByName || '')}, ${esc(when(r.publishedAt))}: ${r.publishResult?.made ?? ''} bills</div>` : ''}</div>
+      ${r.publishedAt ? `<div class="br-ap ok"><strong>Published</strong> by ${esc(r.publishedByName || '')}, ${esc(when(r.publishedAt))}: ${r.publishResult?.made ?? ''} bills${r.kind === 'lift' ? ` <a class="btn btn-small" href="print.html?liftrun=${esc(r.id)}" target="_blank" rel="noopener">Open all (one PDF to print)</a>` : ''}</div>` : ''}</div>
     <div class="form-actions no-print">
       ${canApprove ? '<button class="btn btn-primary" type="button" data-br="approve">Approve</button>' : ''}
       ${canReturn ? '<button class="btn" type="button" data-br="ret">Return for changes</button>' : ''}
@@ -297,7 +300,7 @@ async function approve() {
   const key = mine(), label = APPROVERS.find(([x]) => x === key)?.[1];
   const t = open.totals || {};
   const demand = open.kind === 'demand';
-  const why = await ctx.askApproval({ title: `Approve the ${demand ? kindTitle(open).replace('Demand', 'demand') : `${monthLabel(open.month)} bills`} (version ${open.version})`,
+  const why = await ctx.askApproval({ title: `Approve the ${demand ? kindTitle(open).replace('Demand', 'demand') : kindTitle(open)} (version ${open.version})`,
     facts: demand ? [['Units', String(t.units)], ['Dues', `₹ ${fmt(t.arrears)}`], ['Interest if not paid (warning, not charged)', `₹ ${fmt(t.interest)}`], ['Pay by', dmy(open.dueDate)], ['As', label]]
       : [['Units', String(t.units)], ['This month', `₹ ${fmt(t.current)}`], ['Total due', `₹ ${fmt(t.total)}`], ['As', label]],
     action: 'Approve', note: 'Approve only after checking the amounts. The bills are published to the members only after all the approvals.' });
@@ -339,11 +342,12 @@ async function sendMail(btn) {
 async function publish(btn) {
   if (!open.notifiedAt) return;
   if (open.kind === 'demand') return publishDemand(btn);
+  if (open.kind === 'lift') return publishLift(btn);
   const check = await checkRun(ctx.fb, open, rows);
   if (check.charges.length) {
     return ctx.setMsg($('#br-msg').parentElement, `Cannot publish: the charges are no longer the same as reviewed for ${check.charges.length} unit(s): ${check.charges.slice(0, 10).map((c) => `${esc(c.unit)} (₹${fmt(c.was)} → ₹${fmt(c.now)})`).join(', ')}. Settings, lift expenses or interest on past arrears changed after the review: make a new draft and have it approved.`);
   }
-  const published = runs.find((r) => r.month === open.month && r.status === 'published' && r.kind !== 'demand');
+  const published = runs.find((r) => r.month === open.month && r.status === 'published' && !r.kind);
   if (published) return ctx.setMsg($('#br-msg').parentElement, `Version ${published.version} of ${esc(monthLabel(open.month))} is already published.`);
   const facts = [['Units', String(rows.length - check.gone.length)], ['This month', `₹ ${fmt(open.totals?.current)}`]];
   if (check.arrears.length) facts.push(['Arrears changed since the review', `${check.arrears.length} unit(s), from receipts or corrections recorded since: ${check.arrears.slice(0, 6).map((a) => `${a.unit} ₹${fmt(a.was)} → ₹${fmt(a.now)}`).join(', ')}`]);
@@ -356,7 +360,7 @@ async function publish(btn) {
     const { F } = ctx.fb;
     await F.updateDoc(ref(), { status: 'published', publishedBy: ctx.uid(), publishedByName: ctx.me()?.name || '', publishedAt: F.serverTimestamp(),
       publishResult: { made: res.made.length, skipped: res.skipped.length, failed: res.failed.length, arrearsChanged: res.arrearsChanged.length, reason: why }, updatedAt: F.serverTimestamp() });
-    for (const o of runs.filter((x) => x.month === open.month && x.id !== open.id && x.kind !== 'demand' && ['draft', 'approved', 'returned'].includes(x.status))) {
+    for (const o of runs.filter((x) => x.month === open.month && x.id !== open.id && !x.kind && ['draft', 'approved', 'returned'].includes(x.status))) {
       await F.updateDoc(F.doc(ctx.fb.db, 'billRuns', o.id), { status: 'superseded', supersededBy: open.id, updatedAt: F.serverTimestamp() }).catch(() => {});
     }
     await auditNow(ctx.fb, { action: 'billrun.publish', refNo: open.month, count: res.made.length,
@@ -385,11 +389,34 @@ async function publishDemand(btn) {
     ctx.setMsg($('#br-msg').parentElement, `${res.made.length} demand bills published.${res.skipped.length ? ` Paid up since, left out: ${esc(res.skipped.join(', '))}.` : ''}${res.failed.length ? ` <strong>${res.failed.length} failed:</strong> ${res.failed.map((f) => esc(`${f.unit} – ${f.error}`)).join('; ')}` : ''}`, !res.failed.length);
   });
 }
+/** 4.17.0: separate lift electricity bills: added to each unit's account (ledger and balance), numbered LE/FY/nnn. */
+async function publishLift(btn) {
+  const published = runs.find((r) => r.kind === 'lift' && r.lift === open.lift && r.upTo >= open.upTo && r.status === 'published' && r.id !== open.id);
+  if (published) return ctx.setMsg($('#br-msg').parentElement, `Version ${published.version} of these lift electricity bills (up to ${esc(monthLabel(published.upTo))}) is already published.`);
+  const why = await ctx.askApproval({ title: `Publish the ${kindTitle(open)} (version ${open.version}) to the members`,
+    facts: [['Units', String(rows.length)], ['Lift electricity', `₹ ${fmt(open.totals?.current)}`], ['Up to', monthLabel(open.upTo)], ['Pay by', dmy(open.dueDate)]],
+    action: 'Publish', note: 'Each unit gets a lift electricity bill, added to its account (ledger and balance) like a maintenance bill.' });
+  if (!why) return;
+  await ctx.busy(btn, async () => {
+    const res = await publishLiftRun(ctx.fb, open, rows, { onProgress: (i, n) => { $('#br-msg').textContent = `${i} of ${n} units…`; } });
+    const { F } = ctx.fb;
+    await F.updateDoc(ref(), { status: 'published', publishedBy: ctx.uid(), publishedByName: ctx.me()?.name || '', publishedAt: F.serverTimestamp(),
+      publishResult: { made: res.made.length, skipped: res.skipped.length, failed: res.failed.length, reason: why }, updatedAt: F.serverTimestamp() });
+    for (const o of runs.filter((x) => x.kind === 'lift' && x.lift === open.lift && x.id !== open.id && ['draft', 'approved', 'returned'].includes(x.status))) {
+      await F.updateDoc(F.doc(ctx.fb.db, 'billRuns', o.id), { status: 'superseded', supersededBy: open.id, updatedAt: F.serverTimestamp() }).catch(() => {});
+    }
+    await auditNow(ctx.fb, { action: 'billrun.publish', refNo: open.month, count: res.made.length,
+      detail: `${kindTitle(open)} version ${open.version} published: ${res.made.length} bills${res.skipped.length ? `; already billed, left out: ${res.skipped.join(', ')}` : ''}${res.failed.length ? `; ${res.failed.length} failed` : ''}; ${why}`.slice(0, 500) }).catch(() => {});
+    await loadBillRuns();
+    await openRun(open.id);
+    ctx.setMsg($('#br-msg').parentElement, `${res.made.length} lift electricity bills published.${res.failed.length ? ` <strong>${res.failed.length} failed:</strong> ${res.failed.map((f) => esc(`${f.unit} – ${f.error}`)).join('; ')}` : ''}`, !res.failed.length);
+  });
+}
 function printRun() {
   document.body.classList.add('printing-br');
   window.print();
   setTimeout(() => document.body.classList.remove('printing-br'), 500);
 }
 function csvRun() {
-  ctx.saveBlob(new Blob(['﻿' + runCsv(open, rows)], { type: 'text/csv' }), `${open.kind === 'demand' ? `demand-bills-${open.billDate}` : `bills-${open.month}`}-v${open.version}.csv`).catch((err) => alert(ctx.errorText(err)));
+  ctx.saveBlob(new Blob(['﻿' + runCsv(open, rows)], { type: 'text/csv' }), `${open.kind === 'demand' ? `demand-bills-${open.billDate}` : open.kind === 'lift' ? `lift-electricity-bills-${open.lift}-${open.billDate}` : `bills-${open.month}`}-v${open.version}.csv`).catch((err) => alert(ctx.errorText(err)));
 }

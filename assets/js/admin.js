@@ -487,7 +487,7 @@ async function doWithdraw(e) {
           const r = await withdrawMonth(fb, p, { reason, blocks: dues.blocks, onProgress: (i, n) => setMsg(msg, `Withdrawing ${i} of ${n}…`, true) });
           // 4.6.0: the published version of the month is marked withdrawn (kept on record); a new draft can then be made
           const runs = await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db, 'billRuns'), fb.F.where('month', '==', p.monthKey))).catch(() => ({ docs: [] }));
-          for (const d of runs.docs.filter((x) => x.data().status === 'published')) {
+          for (const d of runs.docs.filter((x) => x.data().status === 'published' && !x.data().kind)) {
             await fb.F.updateDoc(d.ref, { status: 'withdrawn', withdrawnReason: reason, withdrawnBy: uid, withdrawnAt: fb.F.serverTimestamp(), updatedAt: fb.F.serverTimestamp() }).catch(() => {});
           }
           setMsg(msg, `Done: ${r.bills} bills of ${label} withdrawn${r.runs ? `, ${r.runs} interest calculation${r.runs === 1 ? '' : 's'} removed` : ''}. The last billed month is ${monthLabel(r.prev)} again: make the ${label} bills again when the new figures are ready.`, true);

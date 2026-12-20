@@ -1092,7 +1092,13 @@ async function loadAccount() {
   // 4.12.0: demand bills from the committee (dues, and the penal interest that will be charged if not paid)
   const dSnap = await F.getDocs(F.query(F.collection(db, 'demandBills'), F.where('unitId', '==', unitId))).catch(() => ({ docs: [] }));
   const demands = dSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.billDate).localeCompare(String(a.billDate)));
-  $('#account-bills').innerHTML = demands.map((d) => `<tr class="demand-row">
+  // 4.17.0: separate lift electricity bills (in the unit's account like a maintenance bill)
+  const lSnap = await F.getDocs(F.query(F.collection(db, 'liftBills'), F.where('unitId', '==', unitId))).catch(() => ({ docs: [] }));
+  const liftBills = lSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.billDate).localeCompare(String(a.billDate)));
+  $('#account-bills').innerHTML = liftBills.map((b) => `<tr>
+    <td>${esc(b.billNo)}<span class="flag"> Lift electricity</span></td><td>${ddmmyyyy(b.billDate)}</td><td>${ddmmyyyy(b.payBy)}</td>
+    <td class="num">${money(b.amount, { slash: false })}</td>
+    <td><a href="print.html?liftbill=${encodeURIComponent(b.id)}" target="_blank" rel="noopener">View / download</a></td></tr>`).join('') + demands.map((d) => `<tr class="demand-row">
     <td>${esc(d.billNo)}<span class="flag"> Demand bill</span></td><td>${ddmmyyyy(d.billDate)}</td><td>${ddmmyyyy(d.payBy)}</td>
     <td class="num">${money(d.dues, { slash: false })}${d.interest?.total ? `<br><small class="flag">+ ₹${money(d.interest.total, { slash: false })} interest if not paid by ${ddmmyyyy(d.payBy)}</small>` : ''}</td>
     <td><a href="print.html?demand=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">View / download</a></td></tr>`).join('') + bills.map((b) => `<tr>

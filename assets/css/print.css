@@ -217,3 +217,12 @@ body.no-ledger .sheet.ledger-sheet { display: none; }
 .minutes-body p { margin: 0 0 2mm; }
 .min-stage { text-align: center; font-weight: 900; letter-spacing: .2em; color: #A11; margin: 0 0 2mm; }
 .min-foot { padding: 2mm 8mm; font-size: 10.5px; color: #555; border-top: 1px solid var(--line); }
+
+/* 4.17.0: lift electricity bill */
+.lift-bill .lb-title { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: .12em; padding: 2mm; border-bottom: 2px solid var(--line, #333); margin: 2mm 0; }
+.lift-bill table { width: 100%; border-collapse: collapse; margin: 2mm 0; }
+.lift-bill .lb-meta td { padding: 1.5mm 2mm; border: 1px solid #bbb; }
+.lift-bill .lb-lines th, .lift-bill .lb-lines td { padding: 1.5mm 2mm; border: 1px solid #bbb; text-align: left; }
+.lift-bill .lb-lines .num { text-align: right; }
+.lift-bill .lb-note { font-size: 12px; margin: 2mm 0; }
+.lift-bill .lb-sign { text-align: right; margin-top: 8mm; }

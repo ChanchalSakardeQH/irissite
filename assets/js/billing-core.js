@@ -19,6 +19,8 @@ export const PARTICULARS = [
   ['water', 'Water Charges'],
   ['lift', 'Lift Charges'],
   ['liftRepairs', 'Lift AMC / Repairs (shared)', true],
+  // 4.17.0: a lift's MSEB bills recovered from the units it serves, once the General Body decides
+  ['liftPower', 'Lift Electricity (MSEB, shared)', true],
   ['parking', 'Vehicle Parking Charges'],
   ['transferPremium', 'Transfer Premium'],
   ['transferFee', 'Transfer Fee'],
@@ -462,13 +464,16 @@ export function computeBill({ unit, settings, monthKey, extras = [], liftExpense
   // Shared lift expenses due from this unit this month, with a note for the bill.
   const liftNotes = [];
   for (const exp of liftExpenses) {
+    // 4.17.0: lift electricity recovered on separate lift electricity bills is not on the maintenance bill
+    if (exp.separate) continue;
     const share = liftExpenseShare(exp, unit.id, monthKey);
     if (!share) continue;
-    amounts.liftRepairs = (amounts.liftRepairs || 0) + share;
+    const head = exp.power ? 'liftPower' : 'liftRepairs';
+    amounts[head] = (amounts[head] || 0) + share;
     liftNotes.push({
       id: exp.id, lift: exp.lift, kind: exp.kind, description: exp.description || '', invoiceNo: exp.invoiceNo || '',
       date: exp.date, amount: exp.amount, units: exp.unitIds.length,
-      instalment: `${monthDiff(exp.startMonth, monthKey) + 1}/${Math.max(1, Number(exp.instalments) || 1)}`, share
+      instalment: `${monthDiff(exp.startMonth, monthKey) + 1}/${Math.max(1, Number(exp.instalments) || 1)}`, share, ...(exp.power ? { power: exp.power } : {})
     });
   }
 

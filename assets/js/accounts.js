@@ -91,7 +91,7 @@ function publicRow(u, names = false) {
 }
 
 /** Patches one unit's row in private/dues and rewrites the masked public/dues, inside a running transaction. */
-function patchPublic(tx, F, privRef, privSnap, unit) {
+export function patchPublic(tx, F, privRef, privSnap, unit) {
   if (!privSnap.exists()) return;
   const data = privSnap.data();
   const units = data.units.map((r) => (r.id === unit.id ? publicRow(unit, data.namesPublic === true) : r));
@@ -225,7 +225,7 @@ export async function makeDraftRun(fb, { monthKey, billDate, dueDate, extras = [
   assertOpen(settings, billDate);
   const { rows, already } = await computeMonth(fb, { monthKey, billDate, extras, settings });
   const prev = await F.getDocs(F.query(F.collection(db, 'billRuns'), F.where('month', '==', monthKey)));
-  const version = prev.docs.filter((d) => d.data().kind !== 'demand').reduce((m, d) => Math.max(m, Number(d.data().version) || 0), 0) + 1;
+  const version = prev.docs.filter((d) => !d.data().kind).reduce((m, d) => Math.max(m, Number(d.data().version) || 0), 0) + 1;
   const runRef = F.doc(F.collection(db, 'billRuns'));
   const bounds = monthBounds(monthKey);
   await F.setDoc(runRef, {

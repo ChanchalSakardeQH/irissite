@@ -13,6 +13,7 @@ import { checkSitePause } from './sitepause.js';
 import { noticePages } from './notices.js';
 import { loadAgreement, signedAgreementHTML, titleOf, KINDS } from './agreementsarchive.js';
 import { demandBillHTML, demandShareText } from './demandbills.js';
+import { liftBillHTML } from './liftpower.js';
 import { minutesHTML } from './meetings-core.js';
 
 const $ = (s) => document.querySelector(s);
@@ -92,6 +93,21 @@ async function main() {
     title = list.length === 1 ? `Demand bill ${list[0].billNo}` : `${list.length} demand bills`;
     document.title = list.length === 1 ? `${title} – ${list[0].unit}` : `Demand bills ${ddmmyyyy(list[0].billDate)}`;
     if (list.length === 1) { const share = $('#tb-share'); share.href = `https://wa.me/?text=${encodeURIComponent(demandShareText(list[0], site))}`; share.hidden = false; }
+  } else if (params.get('liftbill') || params.get('liftrun')) {
+    // 4.17.0: a lift electricity bill (…?liftbill=<id>), or every one of a published run (…?liftrun=<runId>, committee)
+    let list = [];
+    if (params.get('liftbill')) {
+      const s = await F.getDoc(F.doc(db, 'liftBills', params.get('liftbill')));
+      if (!s.exists()) throw new Error('Lift electricity bill not found.');
+      list = [s.data()];
+    } else {
+      const s = await F.getDocs(F.query(F.collection(db, 'liftBills'), F.where('runId', '==', params.get('liftrun'))));
+      list = s.docs.map((d) => d.data()).sort((a, b) => String(a.billNo).localeCompare(String(b.billNo)));
+      if (!list.length) throw new Error('No lift electricity bills published for this draft.');
+    }
+    html = list.map((b) => liftBillHTML(b, site, head(site))).join('');
+    title = list.length === 1 ? `Lift electricity bill ${list[0].billNo}` : `${list.length} lift electricity bills`;
+    document.title = list.length === 1 ? `${title} – ${list[0].unit}` : title;
   } else if (params.get('notice')) {
     // 3.28: demand / recovery notices: for each unit the notice (Marathi, English), its bill and the calculation.
     const s = await F.getDoc(F.doc(db, 'noticeRuns', params.get('notice')));

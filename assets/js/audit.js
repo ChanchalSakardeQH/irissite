@@ -46,6 +46,8 @@ export const ACTIONS = {
   'unit.delete': ['Unit deleted', 'units'],
   'unit.measurements': ['Areas, inlets, vehicles, lifts saved', 'units'],
   'lift.add': ['Lift expense added', 'units'],
+  'lift.power': ['Lift electricity recovery: prepared, switched on, or bills recovered', 'units'],
+  'bill.lift': ['Lift electricity bill added to a unit’s account', 'bills'],
   'expense.cashbook': ['Cash book page recorded', 'settings'],
   'settings.costGroups': ['Costs compared with maintenance changed', 'settings'],
   'settings.liftAccount': ['Lift account words changed', 'settings'],

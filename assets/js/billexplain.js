@@ -46,7 +46,7 @@ export async function loadExplainData(fb, bill) {
 
 const HEAD_OF_CODE = { maintenance: 'maint', sinking: 'maint', repairs: 'maint', nonOccupancy: 'maint', education: 'maint', federation: 'maint', election: 'maint',
   welfare: 'maint', majorRepairs: 'maint', propertyTax: 'maint', insurance: 'maint', leaseRent: 'maint', loan: 'maint',
-  lift: 'lift', liftRepairs: 'lift', water: 'water', interest: 'interest' };
+  lift: 'lift', liftRepairs: 'lift', liftPower: 'lift', water: 'water', interest: 'interest' };
 export const HEADS = [['maint', 'Maintenance and funds'], ['lift', 'Lift'], ['water', 'Water'], ['interest', 'Penal interest'], ['other', 'Other charges'], ['audit', 'Audited years (all heads)']];
 /** Which head a charge in the old books (Tally) is, from its wording. */
 export function headOfText(t) {
@@ -67,7 +67,7 @@ export function chargesByHead(entries, bills, upto, billId) {
         add(fy, h, l.amount || 0);
         if (h === 'lift') lift.push({ date: e.date, text: `${l.label}${l.detail ? ` – ${l.detail}` : ''} (bill ${byBill.get(e.ref).billNo})`, amount: l.amount || 0 });
       }
-      for (const n of byBill.get(e.ref).liftNotes || []) if (!(byBill.get(e.ref).lines || []).some((l) => l.code === 'liftRepairs')) lift.push({ date: e.date, text: `${n.kind}: ${n.description || ''}`, amount: n.share });
+      for (const n of byBill.get(e.ref).liftNotes || []) if (!(byBill.get(e.ref).lines || []).some((l) => l.code === 'liftRepairs' || l.code === 'liftPower')) lift.push({ date: e.date, text: `${n.kind}: ${n.description || ''}`, amount: n.share });
     } else if (e.kind === 'charge' && e.ref && byBill.has(e.ref)) {
       continue;   // a correction to a bill (3.31): the bill's lines already show the corrected amount
     } else if (e.kind === 'bill' || e.kind === 'charge') {

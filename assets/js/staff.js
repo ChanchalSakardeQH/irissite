@@ -21,6 +21,8 @@ export const PERMS = [
   ['approveExpenses', 'Approve or reject expenses (never their own)'],
   ['payExpenses', 'Record expense payments, staff advances and paybacks'],
   ['bankBook', 'Bank book: add the bank’s SMS and match them to receipts and expenses'],
+  // 4.17.0: one lift's point of contact (set on Expenses → Lift account): its MSEB, AMC and repair bills
+  ['liftContact', 'Lift point of contact: enter one lift’s MSEB, AMC and repair bills (approved by the committee) and see that lift’s account'],
 ];
 export const PERM_LABEL = Object.fromEntries(PERMS);
 
@@ -42,6 +44,7 @@ export const DEFAULT_ROLE_POLICIES = {
   'Society Manager': { group: 'staff', perms: ['view', 'recordPayments', 'editUnits', 'liftExpenses', 'unitRecords', 'correspondence', 'library', 'members', 'website', 'directory', 'submitExpenses'], agreement: true, days: 0 },
   'Accountant': { group: 'staff', perms: ['view', 'recordPayments', 'cancelReceipts', 'generateBills', 'corrections', 'liftExpenses', 'submitExpenses', 'payExpenses'], agreement: true, days: 0 },
   'Office Assistant': { group: 'staff', perms: ['view', 'recordPayments', 'unitRecords', 'correspondence', 'library', 'submitExpenses'], agreement: true, days: 0 },
+  'Lift point of contact': { group: 'staff', perms: ['submitExpenses', 'liftContact'], agreement: true, days: 0 },
   'Housekeeping': { group: 'staff', perms: ['directory', 'submitExpenses'], agreement: true, days: 0 },
   'Watchman / Security': { group: 'staff', perms: ['directory', 'submitExpenses'], agreement: true, days: 0 },
   'Auditor': { group: 'official', perms: ['view'], agreement: false, days: 90 },
@@ -49,7 +52,7 @@ export const DEFAULT_ROLE_POLICIES = {
   'Other': { group: 'staff', perms: [], agreement: true, days: 0 }
 };
 /** Roles offered on the public registration form. */
-export const SELF_REGISTER_ROLES = ['Society Manager', 'Accountant', 'Office Assistant', 'Housekeeping', 'Watchman / Security', 'Auditor', 'Government official (DDR / Registrar)', 'Other'];
+export const SELF_REGISTER_ROLES = ['Society Manager', 'Accountant', 'Office Assistant', 'Lift point of contact', 'Housekeeping', 'Watchman / Security', 'Auditor', 'Government official (DDR / Registrar)', 'Other'];
 
 let policies = DEFAULT_ROLE_POLICIES;
 /** Uses the committee's saved policies (settings/rolePolicies) on top of the defaults. */

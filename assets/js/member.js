@@ -1,5 +1,6 @@
 // Member access: register (mobile + email) → committee approves in admin.html → member sees own unit's
 // balance, bills, receipts and account entries. Enforced by the server's access rules.
+import { depositsHTML } from './deposits.js';
 import { initFirebase, errorText, inApp, saveBlob, signOutUser } from './firebase.js';
 import { enableTableSort } from './tablesort.js';
 import { signInWithGoogle, finishGoogleRedirect, logSignIn, showMsg, setSignInWho } from './signin.js';
@@ -1365,7 +1366,11 @@ async function loadSocietyAccounts() {
   await loadMyRecords().catch((err) => console.warn('records', err));
   if (!seesAccounts()) { $('#society-accounts').hidden = true; return; }
   await loadMemberExpenses().catch((err) => console.warn('expenses', err));
-  if (!audits.length && !mxRows.length) return;
+  // 4.19.0: the Society's fixed deposits
+  const dps = await fb.F.getDocs(fb.F.collection(fb.db, 'deposits')).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []);
+  $('#dp-wrap').hidden = !dps.length;
+  if (dps.length) $('#dp-member').innerHTML = depositsHTML(dps, { masked: true, today: todayIST() });
+  if (!audits.length && !mxRows.length && !dps.length) return;
   $('#society-accounts').hidden = false;
   if (audits.length) {
     const sel = $('#sa-year');

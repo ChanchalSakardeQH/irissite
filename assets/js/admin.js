@@ -23,6 +23,7 @@ import {
 } from './accounts.js';
 import { initMeetings, loadMeetings } from './meetings-admin.js';
 import { initHelpGuide, loadHelpGuide } from './helpguide.js';
+import { initDeposits, loadDeposits } from './deposits.js';
 import { tallyReceiptsXml, readTallyExport, decodeTallyBytes, tallyUnitReceipts, compareReceipts } from './tallyreceipts.js';
 import {
   listArchive, uploadArchiveDoc, openArchiveDoc, archiveBlob, deleteArchiveDoc, ARCHIVE_CATEGORIES,
@@ -65,8 +66,8 @@ const OLD_LOGIN_TIP = 'Registered with an email and password, which the Society 
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const TABS = ['dashboard', 'bills', 'payments', 'units', 'unitfile', 'lift', 'reports', 'defaulters', 'meetings', 'documents', 'letters', 'library', 'transfers', 'members', 'expenses', 'directory', 'activity', 'website', 'staff', 'settings', 'help', 'profile'];
-const TAB_NEED = { meetings: 'committeeView', defaulters: 'view', letters: 'letters', library: 'library', transfers: 'view', documents: 'view', reports: 'view', unitfile: 'view', dashboard: 'view', bills: 'view', payments: 'view', units: 'view', lift: 'view', members: 'membersTab', expenses: 'expenses', directory: 'directory', activity: 'webAdmin', website: 'website', staff: 'committee', settings: 'committee', help: null, profile: null };
+const TABS = ['dashboard', 'bills', 'payments', 'units', 'unitfile', 'lift', 'reports', 'deposits', 'defaulters', 'meetings', 'documents', 'letters', 'library', 'transfers', 'members', 'expenses', 'directory', 'activity', 'website', 'staff', 'settings', 'help', 'profile'];
+const TAB_NEED = { deposits: 'view', meetings: 'committeeView', defaulters: 'view', letters: 'letters', library: 'library', transfers: 'view', documents: 'view', reports: 'view', unitfile: 'view', dashboard: 'view', bills: 'view', payments: 'view', units: 'view', lift: 'view', members: 'membersTab', expenses: 'expenses', directory: 'directory', activity: 'webAdmin', website: 'website', staff: 'committee', settings: 'committee', help: null, profile: null };
 
 let me = null;          // this person's admins record (committee or staff)
 let agreement = null;   // current staff agreement
@@ -349,7 +350,7 @@ function route() {
   $('#nav-here').textContent = id === 'unitfile' ? '· Unit file' : `· ${$(`#admin-nav a[href="#${id}"]`)?.textContent || ''}`;
   $('#no-units').hidden = units.length > 0 || ['settings', 'staff', 'profile', 'members', 'website', 'directory', 'expenses', 'library'].includes(id) || !canDo('view');
   if (id === 'settings' && !units.length) setTimeout(() => $('#import-box').scrollIntoView({ behavior: 'smooth' }), 50);
-  const load = { meetings: loadMeetings, defaulters: loadDefaulters, dashboard: loadDashboard, bills: loadBills, payments: loadPayments, units: renderUnits, unitfile: loadUnitFile, reports: loadReports, documents: loadDocuments, letters: loadCorrespondence, library: loadLibraryAdmin, transfers: loadTransfers, lift: loadLift, members: loadMembers, expenses: loadExpenses, directory: loadDirectory, activity: loadActivity, website: loadWebsite, settings: loadSettings, staff: loadStaff, help: loadHelpGuide, profile: loadProfile }[id];
+  const load = { meetings: loadMeetings, defaulters: loadDefaulters, dashboard: loadDashboard, bills: loadBills, payments: loadPayments, units: renderUnits, unitfile: loadUnitFile, reports: loadReports, documents: loadDocuments, letters: loadCorrespondence, library: loadLibraryAdmin, transfers: loadTransfers, lift: loadLift, members: loadMembers, expenses: loadExpenses, directory: loadDirectory, activity: loadActivity, website: loadWebsite, settings: loadSettings, staff: loadStaff, help: loadHelpGuide, deposits: loadDeposits, profile: loadProfile }[id];
   load().catch((err) => { console.error(err); alert(errorText(err)); });
 }
 
@@ -389,6 +390,7 @@ function wireOnce() {
   initDefaulters({ fb, uid: () => uid, me: () => me, can: canDo, busy, setMsg, saveBlob, errorText, askApproval, units: () => units, committee: () => staffList });   // 4.5.0
   initMeetings({ fb, uid: () => uid, me: () => me, can: canDo, busy, saveBlob, errorText, askApproval, units: () => units, societyName: () => site?.society?.name || '' });   // 4.13.0
   initHelpGuide({ fb, uid: () => uid, me: () => me, canDo, canTab: (t) => tabOk(TAB_NEED[t]), busy, errorText });   // 4.18.0
+  initDeposits({ fb, uid: () => uid, me: () => me, canDo, setMsg, errorText, saveBlob, askApproval, auditNow, uploadArchiveDoc });   // 4.19.0
   initBankBook({ fb, canDo, myName: () => me?.name || '', busy: (b, fn) => (b ? busy(b, fn) : fn()), errorText, saveBlob, openExpense: openExpenseById,
     recordReceiptFrom: receiptFromBank,
     addExpenseFrom: (e) => prefillExpense({ date: e.date, amount: e.amount, payee: e.party || '', payMode: e.mode === 'Cheque' ? 'cheque' : e.mode === 'UPI' ? 'upi' : 'bank',

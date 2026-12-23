@@ -687,3 +687,9 @@ body.printing-exp[data-print-pane=liftsgm] #le-box > summary { display: none; }
 .hg-article { border: 1px solid var(--line, #ccd); border-radius: 8px; padding: .4rem 1rem .8rem; background: var(--card, #fff); position: sticky; top: 7rem; }
 .hg-article ol li { margin: .35rem 0; }
 .hg-asks li { margin: .6rem 0; }
+
+/* 4.19.0: fixed deposits */
+.dp-cards { display: flex; flex-wrap: wrap; gap: .8rem; margin: .6rem 0 1rem; }
+.dp-cards > div { border: 1px solid var(--line, #ccd); border-radius: 8px; padding: .5rem .9rem; background: var(--card, #fff); min-width: 9rem; }
+.dp-cards span { display: block; font-size: .8rem; color: var(--muted, #667); } .dp-cards strong { font-size: 1.15rem; } .dp-cards small { display: block; color: var(--muted, #667); }
+.dp-soon { border-color: #c77700 !important; } tr.dp-due td { background: color-mix(in srgb, #c77700 8%, transparent); } .dp-due-t { color: #a35f00; font-weight: 600; }

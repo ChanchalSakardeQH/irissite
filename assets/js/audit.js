@@ -46,6 +46,8 @@ export const ACTIONS = {
   'unit.delete': ['Unit deleted', 'units'],
   'unit.measurements': ['Areas, inlets, vehicles, lifts saved', 'units'],
   'lift.add': ['Lift expense added', 'units'],
+  'deposit.save': ['Fixed deposit added or changed', 'units'],
+  'deposit.interest': ['Interest on fixed deposits entered (bank certificate)', 'units'],
   'lift.power': ['Lift electricity recovery: prepared, switched on, or bills recovered', 'units'],
   'bill.lift': ['Lift electricity bill added to a unit’s account', 'bills'],
   'expense.cashbook': ['Cash book page recorded', 'settings'],

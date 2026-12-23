@@ -191,6 +191,12 @@ export const ARTICLES = [
     hi: { t: 'किसने क्या बदला (गतिविधि लॉग)', s: ['“Activity” खोलें: हर बदलाव, किसने, कब और दिया गया कारण.', 'यूनिट के पेज पर “Who changed this account” केवल उस यूनिट के बदलाव दिखाता है.'] }
   },
   {
+    id: 'deposits', tab: 'deposits', need: ['view'], kw: 'fixed deposit fd term deposit interest certificate tds maturity investment sinking fund मुदत ठेव एफडी व्याज सावधि जमा ब्याज',
+    en: { t: 'Fixed deposits and the yearly interest certificate', s: ['Open Deposits.', 'Open “Enter the bank’s interest certificate for a year”, give the financial year and paste the certificate’s lines (and its Total line); choose the PDF to keep it in Documents.', 'Press “Check the lines”: the sums are checked against the total. Then save.', 'For each deposit press “Change” to add the rate, the opening and maturity dates and the fund.', 'Deposits maturing within 60 days are marked; members allowed the accounts see the list with shortened account numbers.'] },
+    mr: { t: 'मुदत ठेवी आणि वार्षिक व्याज प्रमाणपत्र', s: ['“Deposits” उघडा.', '“Enter the bank’s interest certificate for a year” उघडा, आर्थिक वर्ष द्या आणि प्रमाणपत्रातील ओळी (आणि Total ओळ) पेस्ट करा; PDF “Documents” मध्ये ठेवण्यासाठी निवडा.', '“Check the lines” दाबा: बेरीज एकूण रकमेशी तपासली जाते. मग सेव्ह करा.', 'प्रत्येक ठेवीसाठी “Change” दाबून व्याजदर, ठेव व मुदतपूर्ती तारखा आणि निधी भरा.', '६० दिवसांत मुदत संपणाऱ्या ठेवी दाखवल्या जातात; खाते पाहण्याची परवानगी असलेल्या सदस्यांना लहान केलेल्या खाते क्रमांकांसह यादी दिसते.'] },
+    hi: { t: 'सावधि जमा (FD) और वार्षिक ब्याज प्रमाणपत्र', s: ['“Deposits” खोलें.', '“Enter the bank’s interest certificate for a year” खोलें, वित्त वर्ष दें और प्रमाणपत्र की पंक्तियाँ (और Total पंक्ति) पेस्ट करें; PDF को “Documents” में रखने के लिए चुनें.', '“Check the lines” दबाएँ: जोड़ कुल राशि से जाँचा जाता है. फिर सेव करें.', 'हर जमा के लिए “Change” दबाकर ब्याज दर, खोलने और परिपक्वता की तारीख और फ़ंड भरें.', '60 दिनों में परिपक्व होने वाली जमाएँ चिह्नित होती हैं; खाते देखने की अनुमति वाले सदस्यों को छोटे खाता नंबरों के साथ सूची दिखती है.'] }
+  },
+  {
     id: 'backup', tab: 'settings', need: ['committee'], kw: 'backup restore data safe copy बॅकअप बैकअप',
     en: { t: 'Back up the website’s data', s: ['Settings → “Full backups of the website’s data (scheduled)”.', 'Set the schedule and “Save the schedule”, or “Back up everything now”.', '“Show the backups…” lists them; restoring is for the Website administrator.'] },
     mr: { t: 'वेबसाइटच्या माहितीचा बॅकअप', s: ['“Settings” → “Full backups of the website’s data (scheduled)”.', 'वेळापत्रक ठरवून “Save the schedule”, किंवा “Back up everything now”.', '“Show the backups…” यादी दाखवते; पुनर्स्थापना Website administrator करतो.'] },
@@ -249,7 +255,7 @@ export function articleHTML(a, lang, canTab) {
   </article>`;
 }
 const TAB_NAME = { payments: 'Payments', expenses: 'Expenses', bills: 'Bills', defaulters: 'Defaulters', members: 'Members', staff: 'Staff', meetings: 'Meetings', letters: 'Correspondence',
-  documents: 'Documents', website: 'Website', units: 'Units', transfers: 'Transfers', reports: 'Reports', activity: 'Activity', settings: 'Settings' };
+  documents: 'Documents', deposits: 'Deposits', website: 'Website', units: 'Units', transfers: 'Transfers', reports: 'Reports', activity: 'Activity', settings: 'Settings' };
 
 /* ---------- the tab ---------- */
 let ctx = null, lang = 'en', asks = [], list = [];

@@ -678,3 +678,12 @@ body.printing-exp[data-print-pane=liftsgm] #le-box > summary { display: none; }
 .lp-status { font-size: .8rem; font-weight: 600; padding: .1rem .5rem; border-radius: 999px; background: #eceff4; margin-left: .4rem; }
 .lp-on .lp-status { background: #dff3e4; color: #145c2c; } .lp-stopped .lp-status { background: #fbe3e3; color: #8a1c1c; }
 .lift-bill .lb-title { text-align: center; margin: .6rem 0; }
+
+/* 4.18.0: Help */
+.hg-grid { display: grid; grid-template-columns: minmax(16rem, 1fr) 2fr; gap: 1.2rem; align-items: start; }
+@media (max-width: 760px) { .hg-grid { grid-template-columns: 1fr; } }
+#hg-q { min-width: min(34rem, 80vw); }
+.hg-results { padding-left: 1.1rem; } .hg-results li { margin: .35rem 0; }
+.hg-article { border: 1px solid var(--line, #ccd); border-radius: 8px; padding: .4rem 1rem .8rem; background: var(--card, #fff); position: sticky; top: 7rem; }
+.hg-article ol li { margin: .35rem 0; }
+.hg-asks li { margin: .6rem 0; }

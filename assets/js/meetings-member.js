@@ -3,6 +3,7 @@
 // keeps voting open. Each vote gets a receipt code; after the count, the receipts and choices are published (no
 // names), so every member can check that their vote was counted as cast. Practice meetings look and work the same,
 // marked PRACTICE, and count for nothing.
+import { memberAudit } from './audit.js';
 import { esc } from './data.js';
 import { ddmmyyyy } from './billing-core.js';
 import { MEETING_KINDS, STATUS, newReceipt, quorumNeed, voteEndsAt, mmss } from './meetings-core.js';
@@ -126,6 +127,7 @@ async function onClick(e) {
   try {
     if (b.dataset.mm === 'present') {
       await F.setDoc(F.doc(db, 'meetings', id, 'attendance', uid), { mode: 'online', at: F.serverTimestamp(), uid, device: navigator.userAgent.slice(0, 160) });
+      memberAudit(ctx.fb, ctx.who?.() || {}, { action: 'member.present', refNo: `${st.m.test ? 'PRACTICE ' : ''}${st.m.title || st.m.kind}`, refs: { meeting: id } });
       await loadOne(st.m); render();
       return;
     }
@@ -133,6 +135,8 @@ async function onClick(e) {
       const it = st.items.find((x) => x.id === b.dataset.item), choice = b.dataset.choice;
       if (!confirm(`${st.m.test ? 'PRACTICE: ' : ''}Your vote on “${it.title}”: ${choice}\n\nA vote can't be changed once given. Give this vote?`)) { b.disabled = false; return; }
       await F.setDoc(F.doc(db, 'meetings', id, 'votes', `${it.id}_${uid}`), { itemId: it.id, key: uid, uid, choice, at: F.serverTimestamp(), receipt: newReceipt(), mode: 'online' });
+      // the choice itself is not written to the trail: the vote stays secret
+      memberAudit(ctx.fb, ctx.who?.() || {}, { action: 'member.vote', refNo: `${st.m.test ? 'PRACTICE ' : ''}${st.m.title || st.m.kind}`, refs: { meeting: id }, detail: `Item ${it.no}: ${it.title}` });
       await loadOne(st.m); render();
     }
   } catch (err) {

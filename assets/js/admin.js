@@ -3,7 +3,7 @@ import { initFirebase, errorText, inApp, saveBlob, signOutUser, SITE_VERSION, PR
 import { signInWithGoogle, finishGoogleRedirect, showMsg, REFUSED_RE } from './signin.js';
 import { enableTableSort } from './tablesort.js';
 import { loadMyAgreements, loadArchive, buildArchive, accountState, istText as agIst, titleOf as agTitle, unitOf as agUnit, roleOf as agRole, KINDS as AG_KINDS } from './agreementsarchive.js';
-import { setAuditActor, auditIn, auditNow, diffFields, ACTIONS, GROUPS, actionLabel, actionGroup, loadAudit, loadUnitAudit, undoneMap, fixFor, balanceMismatches, auditCsv as trailCsv, ms as auMs } from './audit.js';
+import { setAuditActor, auditIn, auditNow, diffFields, ACTIONS, GROUPS, actionLabel, actionGroup, loadAudit, loadUnitAudit, undoneMap, fixFor, balanceMismatches, auditCsv as trailCsv, ms as auMs, signInEntries, memberLogEntries } from './audit.js';
 import { initExpenses, loadExpenses, openExpenseById, prefillExpense } from './expenses.js';
 import { initDefaulters, loadDefaulters, unitStatusNow } from './defaulters.js';
 import { initBillRuns, loadBillRuns, makeDraft, billApproversNow, openBillRun } from './billruns.js';
@@ -7071,6 +7071,7 @@ const auUnitLabel = (id) => units.find((u) => u.id === id)?.unit || id;
 async function loadActivity() {
   const pick = sessionStorage.getItem('auditUnit');
   auList = await loadAudit(fb, auMax);
+  await auAddMemberEntries();
   $('#au-unit').innerHTML = '<option value="">All units</option>' + units.map((u) => `<option value="${esc(u.id)}">${esc(u.unit)}${u.name ? ' – ' + esc(u.name) : ''}</option>`).join('');
   $('#au-group').innerHTML = '<option value="">Everything</option>' + Object.entries(GROUPS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')
     + '<option value="undone">Corrected from the trail</option>';
@@ -7079,6 +7080,25 @@ async function loadActivity() {
   $('#au-more').hidden = auList.length < auMax;
   await loadAuditSetting();
   renderActivity();
+}
+
+/**
+ * 4.20.0: everything members do is in the trail too: their own entries (registration, payment reports, documents,
+ * requests, meetings), plus the sign-in history (sign-ins, registrations before 4.20) and the committee's decisions
+ * on members (approved, rejected …), shown as entries.
+ */
+async function auAddMemberEntries() {
+  const { F, db } = fb;
+  const [si, ml] = await Promise.all([
+    F.getDocs(F.query(F.collection(db, 'signInLog'), F.orderBy('at', 'desc'), F.limit(auMax))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []),
+    F.getDocs(F.query(F.collection(db, 'memberLog'), F.orderBy('at', 'desc'), F.limit(auMax))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => [])]);
+  const names = {};
+  auList.forEach((e) => { if (e.by && e.byName && !names[e.by]) names[e.by] = e.byName; });
+  // a registration written by the member (4.20.0 on) is not shown twice
+  const regBy = new Set(auList.filter((e) => e.action === 'member.register').map((e) => e.by));
+  const sis = signInEntries(si).filter((e) => !(e.action === 'member.register' && regBy.has(e.by)));
+  const derived = [...sis, ...memberLogEntries(ml, (u) => names[u])].map((e) => (e.unit && units.some((u) => u.id === e.unit) ? { ...e, unitId: e.unit, unit: auUnitLabel(e.unit) } : e));
+  auList = [...auList, ...derived].sort((a, b) => auMs(b.at) - auMs(a.at));
 }
 
 /** A chosen unit: also its older entries beyond what is loaded. */
@@ -7111,7 +7131,8 @@ function renderActivity() {
   const sum = (a, f) => list.filter((e) => a.includes(e.action)).reduce((t, e) => t + (Number(e[f]) || 0), 0);
   const staffN = list.filter((e) => e.byKind === 'staff').length;
   $('#au-summary').innerHTML = [
-    ['Entries', list.length], ['By staff', staffN], ['People', new Set(list.map((e) => e.by)).size],
+    ['Entries', list.length], ['By staff', staffN], ['By members', list.filter((e) => e.byKind === 'member' && !String(e.action).startsWith('signin.')).length],
+    ['Sign-ins', list.filter((e) => e.action === 'signin.ok').length], ['People', new Set(list.map((e) => e.by)).size],
     ['Receipts issued', `₹ ${fmt(sum(['payment.record'], 'credit'))}`], ['Receipts cancelled', `₹ ${fmt(sum(['payment.cancel'], 'debit'))}`],
     ['Corrections: debit / credit', `₹ ${fmt(sum(['correction', 'charge.debit', 'undo'], 'debit'))} / ₹ ${fmt(sum(['correction', 'charge.debit', 'charge.reverse', 'undo'], 'credit'))}`],
     ['Corrected from the trail', list.filter((e) => undone[e.id]).length]
@@ -7127,7 +7148,7 @@ function renderActivity() {
     const unitCell = e.unitId ? `<a href="#unitfile" data-au-file="${esc(e.unitId)}">${esc(e.unit || e.unitId)}</a>` : e.units?.length ? `${e.units.length} units` : '';
     return `<tr data-au="${esc(e.id)}"${e.undoOf ? ' class="au-row-undo"' : fixed ? ' class="au-row-fixed"' : ''}>
       <td>${esc(auWhen(e))}</td>
-      <td>${esc(e.byName || '—')}<span class="sub">${esc(e.byRole || '')}${e.byKind === 'staff' ? ' · staff' : e.byKind === 'committee' ? ' · committee' : ''}</span></td>
+      <td>${esc(e.byName || '—')}<span class="sub">${esc(e.byRole || '')}${e.byKind === 'staff' ? ' · staff' : e.byKind === 'committee' && e.byRole !== 'committee' ? ' · committee' : e.byKind === 'member' ? ' · member' : ''}</span></td>
       <td>${esc(actionLabel(e.action))}${tags}</td>
       <td class="unit">${unitCell}</td>
       <td class="num">${money}</td>

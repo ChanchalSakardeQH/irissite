@@ -46,6 +46,22 @@ export const ACTIONS = {
   'unit.delete': ['Unit deleted', 'units'],
   'unit.measurements': ['Areas, inlets, vehicles, lifts saved', 'units'],
   'lift.add': ['Lift expense added', 'units'],
+  // 4.20.0: what members do on their page (written by the member), their sign-ins and the committee's decisions on them
+  'member.register': ['Member: registration requested', 'members'],
+  'member.agreement': ['Member: portal agreement accepted', 'members'],
+  'member.units': ['Member: asked for more units', 'members'],
+  'member.claim': ['Member: payment reported', 'members'],
+  'member.claimEdit': ['Member: reported payment changed or answered', 'members'],
+  'member.claimWithdraw': ['Member: reported payment withdrawn', 'members'],
+  'member.doc': ['Member: document sent to the committee', 'members'],
+  'member.access': ['Member: asked to see the Society’s accounts', 'members'],
+  'member.accessWithdraw': ['Member: request to see the accounts withdrawn', 'members'],
+  'member.staffRequest': ['Staff / official: asked for access', 'members'],
+  'member.present': ['Member: marked present at a meeting', 'meetings'],
+  'member.vote': ['Member: voted (the choice stays secret)', 'meetings'],
+  'member.decide': ['Committee: member request decided', 'members'],
+  'signin.ok': ['Signed in', 'signins'],
+  'signin.failed': ['Sign-in did not succeed', 'signins'],
   'deposit.save': ['Fixed deposit added or changed', 'units'],
   'deposit.interest': ['Interest on fixed deposits entered (bank certificate)', 'units'],
   'lift.power': ['Lift electricity recovery: prepared, switched on, or bills recovered', 'units'],
@@ -81,7 +97,7 @@ export const ACTIONS = {
   'fy.close': ['Financial year closed', 'settings'],
   'fy.reopen': ['Financial year reopened', 'settings']
 };
-export const GROUPS = { payments: 'Receipts and payments', bills: 'Bills', meetings: 'General body meetings and voting', corrections: 'Corrections, charges, interest', units: 'Units, rates, lift', settings: 'Settings, imports, year closing', deleted: 'Deleted (Recycle Bin)' };
+export const GROUPS = { members: 'Members: registrations, requests, decisions', signins: 'Sign-ins', payments: 'Receipts and payments', bills: 'Bills', meetings: 'General body meetings and voting', corrections: 'Corrections, charges, interest', units: 'Units, rates, lift', settings: 'Settings, imports, year closing', deleted: 'Deleted (Recycle Bin)' };
 export const actionLabel = (a) => ACTIONS[a]?.[0] || a;
 export const actionGroup = (a) => ACTIONS[a]?.[1] || 'settings';
 
@@ -122,6 +138,24 @@ export function auditIn(tx, fb, a) {
 }
 /** A new entry id, for a change that must point at its entry (unit balance: auditId). */
 export function newAuditRef(fb) { return fb.F.doc(fb.F.collection(fb.db, 'auditLog')); }
+
+/**
+ * 4.20.0: an entry written by a member (or someone asking for access) about what they did on their page. Never waits
+ * for the server and never stops the work. who: { name, relation, unitId, unit }.
+ */
+export function memberAudit(fb, who, a) {
+  try {
+    const d = { at: fb.F.serverTimestamp(), by: fb.auth.currentUser?.uid || '', byName: cut(who?.name || fb.auth.currentUser?.email || '', 80),
+      byRole: cut(who?.role || '', 60), byKind: 'member', action: cut(a.action, 40), where: inApp() ? 'app' : 'web', siteVersion: SITE_VERSION };
+    const unitId = a.unitId || who?.unitId;
+    if (unitId) { d.unitId = cut(unitId, 40); d.unit = cut(a.unit || who?.unit || unitId, 40); }
+    const v = num(a.amount); if (v !== undefined) d.amount = v;
+    if (a.refs && Object.keys(a.refs).length) d.refs = Object.fromEntries(Object.entries(a.refs).filter(([, x]) => x).map(([k, x]) => [cut(k, 30), cut(x, 120)]));
+    if (a.refNo) d.refNo = cut(a.refNo, 60);
+    if (a.detail) d.detail = cut(a.detail, 300);
+    fb.F.addDoc(fb.F.collection(fb.db, 'auditLog'), d).catch((e) => console.warn('activity trail', e?.code || e));
+  } catch (e) { console.warn('activity trail', e); }
+}
 
 /** Writes the entry on its own (for changes made outside a transaction). Never stops the work if it fails. */
 export async function auditNow(fb, a) {
@@ -183,4 +217,25 @@ export function auditCsv(list, unitLabel = (x) => x) {
     e.amount ?? '', e.debit ?? '', e.credit ?? '', e.balanceBefore ?? '', e.balanceAfter ?? '', e.refNo || '', e.reason || '', e.detail || '',
     (e.changes || []).map((c) => `${c.field}: ${c.from} → ${c.to}`).join('; '), e.undoOf || '', e.where || '', e.siteVersion || '', e.id]);
   return [head, ...rows].map((r) => r.map(q).join(',')).join('\r\n');
+}
+
+/**
+ * 4.20.0: the sign-in history and the committee's decisions on members, as entries of the trail (read-only, for the
+ * Activity tab): sign-ins and registrations (signInLog), approvals, rejections and the rest (memberLog).
+ */
+export function signInEntries(rows) {
+  return rows.map((e) => {
+    const reg = e.method === 'register', ok = e.result === 'ok';
+    return { id: `si:${e.id}`, derived: true, at: e.at, by: e.uid || `email:${e.email || ''}`, byName: e.name || e.email || '(not signed in)',
+      byRole: e.page === 'admin' ? 'accounts pages' : 'member page', byKind: e.page === 'admin' ? 'team' : 'member',
+      action: reg ? (ok ? 'member.register' : 'signin.failed') : ok ? 'signin.ok' : 'signin.failed', where: e.where || 'web',
+      ...(e.unit ? { unit: e.unit } : {}), refNo: e.email || '',
+      detail: [reg ? (ok ? 'Registration' : 'Registration not completed') : '', e.detail, e.method && !reg ? `by ${e.method}` : '', e.device, ok ? '' : e.code].filter(Boolean).join(' · ') };
+  });
+}
+const DECIDED = { approved: 'Approved', rejected: 'Rejected', removed: 'Access removed', restored: 'Moved back to waiting', edited: 'Details edited', notified: 'Member told' };
+export function memberLogEntries(rows, nameOf = () => '') {
+  return rows.map((e) => ({ id: `ml:${e.id}`, derived: true, at: e.at, by: e.by, byName: nameOf(e.by) || e.byEmail || '', byRole: 'committee', byKind: 'committee',
+    action: 'member.decide', ...(e.unit ? { unitId: e.unit, unit: e.unit } : {}), refNo: DECIDED[e.action] || e.action,
+    detail: [e.name, e.changes, e.note].filter(Boolean).join(' · '), ...(e.reason ? { reason: e.reason } : {}) }));
 }

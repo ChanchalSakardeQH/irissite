@@ -2,6 +2,7 @@
 // balance, bills, receipts and account entries. Enforced by the server's access rules.
 import { depositsHTML } from './deposits.js';
 import { initFirebase, errorText, inApp, saveBlob, signOutUser } from './firebase.js';
+import { memberAudit } from './audit.js';
 import { enableTableSort } from './tablesort.js';
 import { signInWithGoogle, finishGoogleRedirect, logSignIn, showMsg, setSignInWho } from './signin.js';
 import { initOfflineUi, markSaved, saveForOffline } from './offline.js';
@@ -199,6 +200,7 @@ async function sendRequest(user, d) {
   const provider = user.providerData.some((p) => p.providerId === 'google.com') ? 'google' : 'password';
   if (d.staff) {
     await F.setDoc(F.doc(db, 'staffRequests', user.uid), { name: d.name, role: d.role, org: d.org, mobile: d.mobile, email: user.email, status: 'pending', provider, createdAt: F.serverTimestamp() });
+    memberAudit(fb, { name: d.name, role: d.role }, { action: 'member.staffRequest', refNo: user.email, detail: `${d.role}${d.org ? `, ${d.org}` : ''} (${provider})` });
     logSignIn(fb, { method: 'register', page: 'member', result: 'ok', email: user.email, detail: `staff request as ${d.role}${d.org ? ` (${d.org})` : ''} (${provider})` });
   } else {
     if (!pubAg) await loadPublicAgreement().catch(() => null);
@@ -220,6 +222,8 @@ async function sendRequest(user, d) {
     }
     batch.set(F.doc(db, 'users', user.uid), rec);
     await batch.commit();
+    memberAudit(fb, { name: d.name, role: relationLabel(d.relation), unitId: d.unit, unit: plainUnit(d.unit) }, { action: 'member.register', refNo: user.email,
+      detail: `Asked for ${[d.unit, ...more].map(plainUnit).join(' + ')} as ${relationLabel(d.relation)} (${provider})${ag ? `; agreement version ${ag.version} accepted` : ''}`, refs: { agreement: agId } });
     logSignIn(fb, { method: 'register', page: 'member', result: 'ok', email: user.email, detail: `request for ${[d.unit, ...more].join(' + ')} as ${relationLabel(d.relation)} (${provider})${ag ? `, agreement v${ag.version} accepted` : ''}` });
     // The signed copy is kept in the Society's Drive until the committee approves (then emailed). Quiet on failure:
     // the committee's Members tab makes it if it isn't there.
@@ -555,6 +559,8 @@ async function loadMemberAgreement() {
 
 const wingOf = (unitId) => { const u = dues.units.find((x) => x.id === unitId); return dues.blocks.find((b) => b.id === u?.block)?.name || u?.block || ''; };
 const plainUnit = (unitId) => dues.units.find((x) => x.id === unitId)?.unit || unitId;
+/** 4.20.0: who the member is, for their entries in the Society's activity trail. */
+const meAs = () => ({ name: profile?.name || '', role: relationLabel(profile?.relation), unitId: profile?.unit || '', unit: profile?.unit ? plainUnit(profile.unit) : '' });
 const person = (user) => ({ name: profile.name, email: user.email, unit: unitLabel(profile.unit), relation: profile.relation, mobile: profile.mobile });
 
 function showAgreement(user) {
@@ -586,6 +592,7 @@ async function acceptAgreement(e) {
       });
       batch.update(F.doc(db, 'users', user.uid), { agreementVersion: v, agreementAcceptedAt: F.serverTimestamp(), agreementId: id });
       await batch.commit();
+      memberAudit(fb, meAs(), { action: 'member.agreement', refNo: `version ${v}`, detail: `${currentAg.title || 'Member portal agreement'}, signed as ${signed}`, refs: { agreement: id } });
       profile.agreementVersion = v; profile.agreementId = id;
       setMsg(f, 'Accepted. Saving your copy and emailing it to you…', true);
       const sent = await archiveAgreement(id);
@@ -614,6 +621,7 @@ async function askMoreUnit(e) {
   await busy($('button[type=submit]', f), async () => {
     try {
       await F.updateDoc(F.doc(db, 'users', fb.auth.currentUser.uid), { askUnits: asked, askUnitsAt: F.serverTimestamp() });
+      memberAudit(fb, meAs(), { action: 'member.units', detail: `Asked for ${unitLabel(u)} too (waiting: ${asked.map(unitLabel).join(', ')})` });
       profile.askUnits = asked;
       renderMoreUnits();
       setMsg(f, `Sent. The committee will check ${unitLabel(u)} and add it to your access.`, true);
@@ -785,6 +793,7 @@ async function saveMd(e) {
       if (mdId) await F.updateDoc(F.doc(db, 'units', profile.unit, 'memberDocs', mdId), { title, details, files, status: 'submitted', updatedAt: F.serverTimestamp() });
       else await F.addDoc(F.collection(db, 'units', profile.unit, 'memberDocs'), { kind: mdKind, title, details, files, status: 'submitted', relation: profile.relation || '',
         submittedBy: fb.auth.currentUser.uid, submittedByName: profile.name || '', submittedAt: F.serverTimestamp() });
+      memberAudit(fb, meAs(), { action: 'member.doc', detail: `${title}${files.length ? ` (${files.length} file${files.length === 1 ? '' : 's'})` : ''}${mdId ? ', changed' : ''}` });
       $('#md-dialog').close();
       await loadMyDocs();
       setMsg($('#md-msg'), `Saved. Please hand over a self-attested physical copy at the Society’s office; the committee will record it and give you an acknowledgment number.`, true);
@@ -1006,6 +1015,8 @@ function wirePayClaims() {
             relation: profile.relation || '', email: fb.auth.currentUser.email || profile.email || '', status: 'submitted', round: 1, submittedAt: F.serverTimestamp() });
           id = ref.id;
         }
+        memberAudit(fb, meAs(), { action: pcEdit ? 'member.claimEdit' : 'member.claim', amount, refs: { claim: id },
+          detail: `₹${amount} on ${v('date')} by ${v('mode')}${v('reference') ? `, ref. ${v('reference')}` : ''}${pcEdit?.status === 'query' ? ' (answer to the committee’s question)' : ''}${added.length ? `, ${added.length} file(s)` : ''}` });
         // The Society is told (and you get an acknowledgement); the report is saved either way.
         let mailed = true;
         try { await driveCall(fb, 'paymentClaim', { claimId: id }); } catch (err) { mailed = false; console.warn('payment report email', err); }
@@ -1030,7 +1041,8 @@ function wirePayClaims() {
     if (wd) {
       const c = pcList.find((x) => x.id === wd.dataset.pcWithdraw);
       if (!confirm('Withdraw this payment report?')) return;
-      try { await fb.F.updateDoc(fb.F.doc(fb.db, 'paymentClaims', c.id), { status: 'withdrawn', updatedAt: fb.F.serverTimestamp() }); await loadPayClaims(); }
+      try { await fb.F.updateDoc(fb.F.doc(fb.db, 'paymentClaims', c.id), { status: 'withdrawn', updatedAt: fb.F.serverTimestamp() });
+        memberAudit(fb, meAs(), { action: 'member.claimWithdraw', amount: Number(c.amount), refs: { claim: c.id }, detail: `₹${c.amount} on ${c.date}` }); await loadPayClaims(); }
       catch (err) { setMsg($('#pc-msg'), errorText(err)); }
     }
   });
@@ -1061,7 +1073,7 @@ async function loadAccount() {
   $('#unit-switch-sel').innerHTML = mine.map((u) => `<option value="${esc(u)}">${esc(unitLabel(u))}</option>`).join('');
   $('#unit-switch-sel').value = unitId;
   renderMoreUnits();
-  loadMemberMeetings({ fb, user: fb.auth.currentUser, box: $('#member-meetings') }).catch((err) => console.warn('meetings', err));   // 4.13.0
+  loadMemberMeetings({ fb, user: fb.auth.currentUser, box: $('#member-meetings'), who: meAs }).catch((err) => console.warn('meetings', err));   // 4.13.0
   $('#account-name').textContent = `${profile.name} · ${relationLabel(profile.relation)}`;
   $('#account-email').textContent = (fb.auth.currentUser?.email || profile.email) ? `Signed in as ${fb.auth.currentUser?.email || profile.email}` : '';   // 4.0.6
   // Access 'basic' (set by the committee, e.g. for a caretaker): Society accounts and documents only.
@@ -1277,6 +1289,7 @@ async function sendAccessRequest(e) {
       await F.setDoc(F.doc(db, 'accessRequests', ids[i]), { uid: user.uid, unit: profile.unit, name: profile.name, email: profile.email, mobile: profile.mobile,
         relation: profile.relation || '', what: groups[i], purpose, ...(groups[i][0] === 'records' ? { records } : {}), status: 'pending', at: F.serverTimestamp() });
     }
+    memberAudit(fb, meAs(), { action: 'member.access', refs: { request: ids.join(' ') }, detail: `${what.join(', ')}${purpose ? `: ${purpose}` : ''}` });
     form.reset();
     setMsg(form, '');
     await loadAccessRequests();
@@ -1303,7 +1316,8 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-sa-withdraw]');
   if (!b || !confirm('Withdraw this application?')) return;
   const { F, db } = fb;
-  try { await F.updateDoc(F.doc(db, 'accessRequests', b.dataset.saWithdraw), { status: 'withdrawn', decidedAt: F.serverTimestamp() }); await loadAccessRequests(); await loadMyRecords(); }
+  try { await F.updateDoc(F.doc(db, 'accessRequests', b.dataset.saWithdraw), { status: 'withdrawn', decidedAt: F.serverTimestamp() });
+    memberAudit(fb, meAs(), { action: 'member.accessWithdraw', refs: { request: b.dataset.saWithdraw } }); await loadAccessRequests(); await loadMyRecords(); }
   catch (err) { alert(errorText(err)); }
 });
 

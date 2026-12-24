@@ -2151,10 +2151,11 @@
     <section class="tab" data-tab="activity" hidden>
       <h1>Activity trail</h1>
       <p class="lede">Every change to money in the accounts, with who made it and when: receipts and cancellations, bills, corrections, charges, interest, unit rates and details, billing settings and year closing. Entries are permanent — nobody can change or delete them from the website. Use it to find a mistake in a unit’s account and put it right.</p>
+      <p class="muted small-note">Members’ activity is here too: registration requests, sign-ins (also those that did not succeed), payments they report, documents and requests they send, meeting attendance and votes (never the choice), and the committee’s decisions on them. Choose <em>Kind → Members only</em> or <em>What → Members</em>.</p>
       <form class="filters" id="au-filters" onsubmit="return false">
         <label>Period<select id="au-days"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option><option value="0">Everything loaded</option></select></label>
         <label>Who<select id="au-who"><option value="">Everyone</option></select></label>
-        <label>Committee / staff<select id="au-kind"><option value="">Both</option><option value="staff">Staff only</option><option value="committee">Committee only</option></select></label>
+        <label>Kind<select id="au-kind"><option value="">Everyone</option><option value="committee">Committee only</option><option value="staff">Staff only</option><option value="member">Members only</option><option value="team">Sign-ins to the accounts pages</option></select></label>
         <label>What<select id="au-group"><option value="">Everything</option></select></label>
         <label>Unit<select id="au-unit"><option value="">All units</option></select></label>
         <label>Search<input type="search" id="au-q" placeholder="receipt, bill, amount, reason…"></label>
@@ -2401,7 +2402,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.19.0</p>
+    <p class="muted mt" id="version-note">Software version 4.20.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

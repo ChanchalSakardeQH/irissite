@@ -14,7 +14,7 @@ autoMonths();   // 3.47: month fields as drop-downs
 import { initOfflineUi, requireOnline } from './offline.js';
 import { PERMS, PERM_LABEL, COMMITTEE_ONLY, permsFor, isCommitteeRecord, isWebAdmin, isElectedCommittee, can, DEFAULT_AGREEMENT, setRolePolicies, rolePolicy, roleNames, DEFAULT_ROLE_POLICIES, accessEnds, accessEnded, operates, readOnlyCommittee, roleLabel } from './staff.js';
 import {
-  loadBilling, loadSite, loadUnits, generateMonth, recordPayment, cancelPayment, addAdjustment, reverseBilledCharge,
+  loadBilling, loadSite, loadUnits, generateMonth, recordPayment, receiptChecks, cancelPayment, addAdjustment, reverseBilledCharge,
   updateUnitDetails, importOpening, rebuildPublicDues,
   loadLiftExpenses, addLiftExpense, deleteLiftExpense, unitsServedBy, saveUnitMeasurements, addUnit, publicDuesNeedMasking,
   loadAllLedgers, fyStatement, fyBills, fyPayments, closeFinancialYear, reopenFinancialYear,
@@ -24,6 +24,7 @@ import {
 import { initMeetings, loadMeetings } from './meetings-admin.js';
 import { initHelpGuide, loadHelpGuide } from './helpguide.js';
 import { initDeposits, loadDeposits } from './deposits.js';
+import { initReceiptCheck } from './receiptcheck.js';
 import { tallyReceiptsXml, readTallyExport, decodeTallyBytes, tallyUnitReceipts, compareReceipts } from './tallyreceipts.js';
 import {
   listArchive, uploadArchiveDoc, openArchiveDoc, archiveBlob, deleteArchiveDoc, ARCHIVE_CATEGORIES,
@@ -391,6 +392,7 @@ function wireOnce() {
   initMeetings({ fb, uid: () => uid, me: () => me, can: canDo, busy, saveBlob, errorText, askApproval, units: () => units, societyName: () => site?.society?.name || '' });   // 4.13.0
   initHelpGuide({ fb, uid: () => uid, me: () => me, canDo, canTab: (t) => tabOk(TAB_NEED[t]), busy, errorText });   // 4.18.0
   initDeposits({ fb, uid: () => uid, me: () => me, canDo, setMsg, errorText, saveBlob, askApproval, auditNow, uploadArchiveDoc });   // 4.19.0
+  initReceiptCheck({ fb, uid: () => uid, me: () => me, canDo, errorText, askApproval, auditNow, cancelPayment: async (...a) => { await cancelPayment(...a); await refreshCore(); } });   // 4.21.0
   initBankBook({ fb, canDo, myName: () => me?.name || '', busy: (b, fn) => (b ? busy(b, fn) : fn()), errorText, saveBlob, openExpense: openExpenseById,
     recordReceiptFrom: receiptFromBank,
     addExpenseFrom: (e) => prefillExpense({ date: e.date, amount: e.amount, payee: e.party || '', payMode: e.mode === 'Cheque' ? 'cheque' : e.mode === 'UPI' ? 'upi' : 'bank',
@@ -1390,10 +1392,37 @@ function wirePayments() {
     if (!(round(data.amount) > 0)) return setMsg(form, 'Enter the amount received.');
     if (/NEFT|IMPS|UPI|Cheque|Draft/i.test(data.mode) && !data.reference.trim()) return setMsg(form, `Enter the ${data.mode === 'Cheque' ? 'cheque number' : 'UTR / transaction reference'} so the receipt can be matched with the bank statement.`);
     const u = units.find((x) => x.id === data.unitId);
+    // 4.21.0: the same payment is never receipted twice
+    let chk;
+    try { chk = await receiptChecks(fb, data); } catch (err) { return setMsg(form, esc(errorText(err))); }
+    const line = (p) => `${p.receiptNo} (₹${fmt(p.amount)} of ${ddmmyyyy(p.date)}${p.reference ? `, ${p.reference}` : ''}${p.unitId !== data.unitId ? `, ${p.unit}` : ''})`;
+    if (chk.sameRef.length) return setMsg(form, `<strong>Already receipted:</strong> ${esc(data.reference)} is on receipt ${esc(chk.sameRef.map(line).join(', '))}. A payment can have one receipt only; if that receipt is wrong, cancel it first.`);
+    let claim = null;
+    if (chk.claims.length) {
+      const c = chk.claims[0];
+      if (!confirm(`${u.unit}: the member reported this payment on ${ddmmyyyy(c.date)} (₹${fmt(c.amount)}${c.reference ? `, ${c.reference}` : ''}).\n\nOK: make this receipt for the member's report (it is then closed as verified and the member is emailed).\nCancel: stop, and look at it in “Payments reported by members”.`)) return;
+      claim = c;
+    }
+    if (chk.sameAmount.length) {
+      const why = prompt(`${u.unit} already has ${chk.sameAmount.map(line).join(', ')}: the same amount within 5 days.\n\nIf this is a different payment, say why (e.g. "two cheques, for two months"). It is kept in the activity log.`);
+      if (!why || why.trim().length < 4) return setMsg(form, 'Not saved: it may be the same payment as a receipt already made.');
+      data.dupReason = why.trim(); data.dupOf = chk.sameAmount.map((p) => p.receiptNo).join(', ');
+    }
     if (!confirm(`Save ₹ ${fmt(data.amount)} received from ${u.unit} ${u.name} on ${ddmmyyyy(data.date)} by ${data.mode}?`)) return;
+    data.byName = me?.name || '';
+    if (claim) data.claimId = claim.id;
     await busy($('button[type=submit]', form), async () => {
       try {
         const r = await recordPayment(fb, data);
+        // the reason given for a second receipt of the same amount marks the pair as checked
+        for (const o of data.dupReason ? chk.sameAmount : []) {
+          await fb.F.setDoc(fb.F.doc(fb.db, 'dupReviews', [o.id, r.id].sort().join('_')), { a: o.id, b: r.id, decision: 'both', reason: data.dupReason, by: uid, byName: me?.name || '', at: fb.F.serverTimestamp() }).catch(() => {});
+        }
+        if (claim) {
+          await fb.F.updateDoc(fb.F.doc(fb.db, 'paymentClaims', claim.id), { status: 'verified', paymentId: r.id, receiptNo: r.receiptNo, decisionNote: 'Receipted at the office', decidedBy: uid, decidedByName: me?.name || '',
+            decidedRole: me?.role || '', decidedAt: fb.F.serverTimestamp(), updatedAt: fb.F.serverTimestamp() }).catch((err) => console.warn('claim', err));
+          try { await loadDriveCfg(fb); await driveCall(fb, 'claimDecision', { claimId: claim.id }); } catch (err) { console.warn('claim email', err); }
+        }
         if (bankFor) { const id = bankFor; bankFor = null; linkReceipt(id, r).catch((err) => console.warn('bank link', err)); }
         setMsg(form, `Receipt ${esc(r.receiptNo)} created. New balance for ${esc(r.unit)}: ₹ ${fmt(r.balanceAfter)}. <a href="print.html?receipt=${r.id}" target="_blank" rel="noopener">Open receipt</a>`, true);
         form.reset();
@@ -1696,7 +1725,7 @@ function wirePayClaimsAdmin() {
         const fresh = await F.getDoc(F.doc(db, 'paymentClaims', c.id));
         if (!['submitted', 'query'].includes(fresh.data()?.status)) throw new Error('This report was changed meanwhile; reload the page.');
         const r = await recordPayment(fb, { unitId: c.unitId, date: f.date.value, amount: Number(f.amount.value), mode: f.mode.value, reference: f.reference.value.trim(), bank: f.bank.value.trim(),
-          billNo: f.billNo.value.trim(), note: f.note.value.trim(), claimId: c.id });
+          billNo: f.billNo.value.trim(), note: f.note.value.trim(), claimId: c.id, byName: me?.name || '' });
         await F.updateDoc(F.doc(db, 'paymentClaims', c.id), { status: 'verified', paymentId: r.id, receiptNo: r.receiptNo, decisionNote: why, decidedBy: uid, decidedByName: me?.name || '', decidedRole: me?.role || '', decidedAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() });
         let mailed = true;
         try { await loadDriveCfg(fb); await driveCall(fb, 'claimDecision', { claimId: c.id }); } catch (err) { mailed = false; console.warn('claim email', err); }

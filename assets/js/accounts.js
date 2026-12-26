@@ -364,6 +364,41 @@ export async function deleteLiftExpense(fb, exp, lastBilledMonth) {
 
 /* ---------- payments and receipts ---------- */
 
+/**
+ * 4.21.0: the key that reserves a payment's reference, so it can be receipted only once: a UTR / transaction
+ * reference across the Society; a cheque or draft number for its unit (banks reuse cheque numbers). '' when there is
+ * no usable reference (a bank deposit without one, or fewer than 6 letters and digits).
+ */
+export function payRefKey(p) {
+  const raw = String(p.reference || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (raw.length < 6) return '';
+  return /cheque|draft|dd\b/i.test(p.mode || '') ? `CHQ-${String(p.unitId).replace(/[^A-Za-z0-9-]/g, '')}-${raw}` : `REF-${raw}`;
+}
+const normRef = (r) => String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const dayNo = (d) => new Date(`${d}T00:00:00Z`).getTime() / 864e5;
+
+/**
+ * 4.21.0: before a receipt is made: { sameRef: receipts with the same reference (they stop it), sameAmount: the
+ * unit's receipts of the same amount within 5 days (they need a reason), claims: the unit's payments reported by the
+ * member waiting to be verified that look like this one }.
+ */
+export async function receiptChecks(fb, p) {
+  const { F, db } = fb;
+  const ref = normRef(p.reference), amount = round(p.amount);
+  const [unitSnap, exact, claimSnap] = await Promise.all([
+    F.getDocs(F.query(F.collection(db, 'payments'), F.where('unitId', '==', p.unitId))).catch(() => ({ docs: [] })),
+    ref.length >= 6 && p.reference ? F.getDocs(F.query(F.collection(db, 'payments'), F.where('reference', '==', String(p.reference).trim()))).catch(() => ({ docs: [] })) : { docs: [] },
+    F.getDocs(F.query(F.collection(db, 'paymentClaims'), F.where('unitId', '==', p.unitId))).catch(() => ({ docs: [] }))]);
+  const live = new Map([...unitSnap.docs, ...exact.docs].map((d) => [d.id, { id: d.id, ...d.data() }]));
+  const all = [...live.values()].filter((x) => x.status !== 'cancelled');
+  const chq = /cheque|draft/i.test(p.mode || '');
+  const sameRef = ref.length >= 6 ? all.filter((x) => normRef(x.reference) === ref && (!chq || x.unitId === p.unitId)) : [];
+  const sameAmount = all.filter((x) => x.unitId === p.unitId && !sameRef.includes(x) && Math.round(x.amount) === Math.round(amount) && Math.abs(dayNo(x.date) - dayNo(p.date)) <= 5);
+  const claims = claimSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => ['submitted', 'query'].includes(c.status)
+    && ((ref.length >= 6 && normRef(c.reference) === ref) || (Math.round(c.amount) === Math.round(amount) && Math.abs(dayNo(c.date) - dayNo(p.date)) <= 5)));
+  return { sameRef, sameAmount, claims };
+}
+
 export async function recordPayment(fb, p) {
   const { F, db, auth } = fb;
   const amount = round(p.amount);
@@ -374,10 +409,18 @@ export async function recordPayment(fb, p) {
   const counterRef = F.doc(db, 'counters', `receipts-${fy}`);
   const pubRef = F.doc(db, 'private', 'dues');
   const payRef = F.doc(F.collection(db, 'payments'));
+  // 4.21.0: the reference is reserved in the same commit: a second receipt for it cannot be made, even at the same moment
+  const refKey = payRefKey(p), keyRef = refKey ? F.doc(db, 'payRefs', refKey) : null;
 
   return F.runTransaction(db, async (tx) => {
-    const [unitSnap, counterSnap, pubSnap] = await Promise.all([tx.get(unitRef), tx.get(counterRef), tx.get(pubRef)]);
+    const [unitSnap, counterSnap, pubSnap, keySnap] = await Promise.all([tx.get(unitRef), tx.get(counterRef), tx.get(pubRef), keyRef ? tx.get(keyRef) : Promise.resolve(null)]);
     if (!unitSnap.exists()) throw new Error('Unit not found.');
+    if (keySnap?.exists() && keySnap.data().status !== 'cancelled') {
+      const k = keySnap.data(), at = k.at?.toDate ? k.at.toDate().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '';
+      const err = new Error(`Already receipted: ${p.reference} is on receipt ${k.receiptNo} (${k.unit}, ₹${k.amount} of ${k.date})${k.byName ? `, made by ${k.byName}` : ''}${at ? ` on ${at}` : ''}. A payment can have one receipt only.`);
+      err.code = 'duplicate-reference';
+      throw err;
+    }
     const unit = { id: p.unitId, ...unitSnap.data() };
     const seq = (counterSnap.exists() ? counterSnap.data().next : 1);
     const receiptNo = receiptNumber(fy, seq);
@@ -391,10 +434,14 @@ export async function recordPayment(fb, p) {
       date: p.date, amount, mode: p.mode, reference: p.reference || '', bank: p.bank || '', note: p.note || '',
       billNo: p.billNo || '', balanceBefore: before, balanceAfter: after, interestCleared, status: 'ok',
       ...(p.claimId ? { claimId: p.claimId } : {}),   // 3.29: a payment reported by the member, verified
+      ...(refKey ? { refKey } : {}),
       createdAt: F.serverTimestamp(), createdBy: auth.currentUser.uid
     };
     const auditId = auditIn(tx, fb, { action: 'payment.record', unitId: p.unitId, unit: unit.unit, amount, credit: amount, balanceBefore: before, balanceAfter: after,
-      refs: { payment: payRef.id, claim: p.claimId || '' }, refNo: receiptNo, detail: `${p.date} · ${p.mode}${p.reference ? ' ' + p.reference : ''}${p.bank ? ' · ' + p.bank : ''}${p.billNo ? ' · against ' + p.billNo : ''}${p.note ? ' · ' + p.note : ''}` });
+      refs: { payment: payRef.id, claim: p.claimId || '' }, refNo: receiptNo, ...(p.dupReason ? { reason: String(p.dupReason).slice(0, 300) } : {}),
+      detail: `${p.date} · ${p.mode}${p.reference ? ' ' + p.reference : ''}${p.bank ? ' · ' + p.bank : ''}${p.billNo ? ' · against ' + p.billNo : ''}${p.note ? ' · ' + p.note : ''}${p.dupOf ? ` · made although ${p.dupOf} has the same amount` : ''}` });
+    if (keyRef) tx.set(keyRef, { paymentId: payRef.id, receiptNo, unitId: p.unitId, unit: unit.unit, amount, date: p.date, mode: p.mode, reference: p.reference || '', status: 'ok',
+      by: auth.currentUser.uid, byName: String(p.byName || '').slice(0, 80), at: F.serverTimestamp() });
     tx.set(counterRef, { next: seq + 1 });
     tx.set(payRef, payment);
     tx.set(F.doc(F.collection(db, 'units', p.unitId, 'ledger')), {
@@ -426,6 +473,8 @@ export async function cancelPayment(fb, paymentId, reason, undoOf = '') {
       balanceBefore: round(unit.balance), balanceAfter: after, refs: { payment: paymentId }, refNo: pay.receiptNo, reason, undoOf,
       detail: `Receipt ${pay.receiptNo} of ${pay.date} (₹${pay.amount}, ${pay.mode}${pay.reference ? ' ' + pay.reference : ''}) cancelled` });
     tx.update(payRef, { status: 'cancelled', cancelReason: reason || '', cancelledAt: F.serverTimestamp(), cancelledBy: auth.currentUser.uid });
+    // 4.21.0: the reference is free again
+    if (pay.refKey) tx.update(F.doc(db, 'payRefs', pay.refKey), { status: 'cancelled', cancelledAt: F.serverTimestamp() });
     tx.set(F.doc(F.collection(db, 'units', pay.unitId, 'ledger')), {
       date: todayIST(), particulars: `Receipt ${pay.receiptNo} cancelled${reason ? ' – ' + reason : ''}`,
       receipt: pay.receiptNo, debit: pay.amount, credit: 0, kind: 'reversal', ref: paymentId,

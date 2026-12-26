@@ -62,6 +62,7 @@ export const ACTIONS = {
   'member.decide': ['Committee: member request decided', 'members'],
   'signin.ok': ['Signed in', 'signins'],
   'signin.failed': ['Sign-in did not succeed', 'signins'],
+  'payment.dupCheck': ['Possible duplicate receipts checked: both kept', 'payments'],
   'deposit.save': ['Fixed deposit added or changed', 'units'],
   'deposit.interest': ['Interest on fixed deposits entered (bank certificate)', 'units'],
   'lift.power': ['Lift electricity recovery: prepared, switched on, or bills recovered', 'units'],

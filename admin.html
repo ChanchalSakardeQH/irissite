@@ -341,6 +341,14 @@
         </dialog>
       </details>
 
+      <details class="callout" id="rc-box" data-need="view">
+        <summary><strong>Check the receipts: duplicates, and not in the bank</strong> <span class="pcl-count" id="rc-summary"></span></summary>
+        <p class="muted small-note">A payment can have one receipt only: a UTR / transaction reference (or a cheque number for the unit) already on a receipt cannot be receipted again, even by two people at the same moment. A second receipt of the same amount for a unit within 5 days needs a reason. Receipts made before this check are listed here.</p>
+        <h3 class="mt-sm">Possible duplicate receipts</h3>
+        <div id="rc-dups"></div>
+        <h3 class="mt-sm">Receipts not found in the bank</h3>
+        <div id="rc-nib"></div>
+      </details>
       <details class="callout" id="bank-box" hidden>
         <summary><strong>Bank book (from the bank’s SMS)</strong> <span class="pcl-count" id="bank-count"></span></summary>
         <p class="small-note">Copy the bank’s SMS from the phone — one or many at a time — and paste them here, or import the bank’s statement (PDF) for past years. Each debit and credit is kept with the balance the bank gave, and matched: credits to receipts (or payments reported by members), debits to expenses (✓ = cheque / reference number agrees). The same SMS pasted again is left out. Nothing in the unit accounts changes here: receipts and expenses are still made in their own pages.</p>
@@ -2402,7 +2410,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.20.0</p>
+    <p class="muted mt" id="version-note">Software version 4.21.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>

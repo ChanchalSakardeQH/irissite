@@ -140,6 +140,19 @@ async function loadList() {
   settlements = (await F.getDocs(sq).catch(() => ({ docs: [] }))).docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 }
 
+/** 4.22.0: a bill (photo or PDF) attached to an expense already recorded, e.g. one paid from the bank. Returns the files added. */
+export async function attachBill(expenseId, picked) {
+  const { F, db } = ctx.fb;
+  const s = await F.getDoc(F.doc(db, 'expenses', expenseId));
+  if (!s.exists()) throw new Error('Expense not found.');
+  const x = { id: s.id, ...s.data() };
+  await loadFilesCfg();
+  const files = await uploadFiles(picked, { ...x, payee: x.payee || 'various', fileMonth: x.fileMonth || x.month });
+  await F.updateDoc(F.doc(db, 'expenses', expenseId), { files: [...(x.files || []), ...files], billAddedBy: myUid(), billAddedByName: myName(), billAddedAt: F.serverTimestamp() });
+  await logStep(expenseId, 'bill attached', `${files.length} file${files.length === 1 ? '' : 's'} added from the bank book`);
+  return files;
+}
+
 async function logStep(expId, action, text = '') {
   const { F, db } = ctx.fb;
   return F.addDoc(F.collection(db, 'expenses', expId, 'log'), { action, text: String(text).slice(0, 300), by: myUid(), byName: myName(), at: F.serverTimestamp() })
@@ -216,6 +229,7 @@ function showPane(id) {
 
 /** 3.43: an expense started from a bank debit (bank book): the form filled in; the bill photo and head still to add. */
 let pendingPrefill = null;
+let bankEntry = '';
 export function prefillExpense(p) {
   pendingPrefill = p;
   if (location.hash !== '#expenses') location.hash = '#expenses'; else loadExpenses();
@@ -227,7 +241,11 @@ function applyPrefill(p) {
   const soc = f.querySelector('[name=paidBy][value=society]'); if (soc) soc.checked = true;
   paidByChanged();
   f.payMode.value = p.payMode; f.payRef.value = (p.payRef || '').slice(0, 60);
-  ctx.setMsg(f, 'Filled from the bank book. Choose the head, add the bill photo and save; then link it in Payments → Bank book.', true);
+  // 4.22.0: the head of the last expense paid to the same name; the bank entry is linked once saved
+  if (p.category && [...f.category.options].some((o) => o.value === p.category)) { f.category.value = p.category; f.category.dispatchEvent(new Event('change')); }
+  bankEntry = p.bankEntryId || '';
+  $('#exp-bill-later').hidden = !bankEntry;
+  ctx.setMsg(f, `Filled from the bank book${p.category ? ` (head as the last payment to ${esc(p.payee)})` : ''}. ${p.category ? 'Check the head' : 'Choose the head'}, add the bill photo and save: it is then linked to the bank entry.`, true);
   f.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -376,7 +394,9 @@ function wireForm() {
       if (!(rec.amount > 0)) return ctx.setMsg(f, 'Enter the amount.');
       if (rec.payee.length < 2) return ctx.setMsg(f, 'Enter who was paid (shop, vendor or person).');
     }
-    if (!picked.length && !editing?.files?.length) return ctx.setMsg(f, 'Add a photo or scan of the bill. If there is no bill, take a photo of a handwritten note signed by the person paid.');
+    // 4.22.0: a payment taken from the bank book may wait for its bill (it is then listed in Bank book → Bills to attach)
+    const later = bankEntry && $('#exp-bill-later input')?.checked;
+    if (!picked.length && !editing?.files?.length && !later) return ctx.setMsg(f, `Add a photo or scan of the bill. If there is no bill, take a photo of a handwritten note signed by the person paid.${bankEntry ? ' Or tick “The bill will be attached later”.' : ''}`);
     if (rec.paidBy === 'person') {
       rec.paidByName = String(fd.get('paidByName')).trim().slice(0, 80);
       if (rec.paidByName.length < 2) return ctx.setMsg(f, 'Enter who paid from their own money.');
@@ -418,7 +438,8 @@ function wireForm() {
         } else {
           const ref = await F.addDoc(F.collection(db, 'expenses'), { ...rec, files, status: 'submitted', submittedBy: myUid(), submittedByName: myName(),
             submittedByRole: ctx.me()?.kind === 'staff' ? (ctx.me().role || 'Staff') : 'Committee', submittedAt: F.serverTimestamp() });
-          await logStep(ref.id, 'submitted', `${money(rec.amount)} · ${PAID_BY[rec.paidBy]}`);
+          await logStep(ref.id, 'submitted', `${money(rec.amount)} · ${PAID_BY[rec.paidBy]}${bankEntry ? ' · from the bank book' : ''}`);
+          if (bankEntry) { await ctx.linkBankExpense?.(bankEntry, { id: ref.id, ...rec, files, status: 'submitted' }); bankEntry = ''; }
         }
         const was = editing;
         resetForm();
@@ -439,7 +460,8 @@ function liftHead() {
 }
 function resetForm() {
   const f = $('#exp-form');
-  f.reset(); f.date.value = todayIST(); picked = []; editing = null;
+  f.reset(); f.date.value = todayIST(); picked = []; editing = null; bankEntry = '';
+  if ($('#exp-bill-later')) $('#exp-bill-later').hidden = true;
   $('#exp-form-title').textContent = 'Add an expense';
   $('#exp-cancel-edit').hidden = true;
   $('#exp-item-rows').innerHTML = '';

@@ -4,10 +4,10 @@ import { signInWithGoogle, finishGoogleRedirect, showMsg, REFUSED_RE } from './s
 import { enableTableSort } from './tablesort.js';
 import { loadMyAgreements, loadArchive, buildArchive, accountState, istText as agIst, titleOf as agTitle, unitOf as agUnit, roleOf as agRole, KINDS as AG_KINDS } from './agreementsarchive.js';
 import { setAuditActor, auditIn, auditNow, diffFields, ACTIONS, GROUPS, actionLabel, actionGroup, loadAudit, loadUnitAudit, undoneMap, fixFor, balanceMismatches, auditCsv as trailCsv, ms as auMs, signInEntries, memberLogEntries } from './audit.js';
-import { initExpenses, loadExpenses, openExpenseById, prefillExpense } from './expenses.js';
+import { initExpenses, loadExpenses, openExpenseById, prefillExpense, attachBill } from './expenses.js';
 import { initDefaulters, loadDefaulters, unitStatusNow } from './defaulters.js';
 import { initBillRuns, loadBillRuns, makeDraft, billApproversNow, openBillRun } from './billruns.js';
-import { initBankBook, loadBankBook, linkReceipt } from './bankbook.js';
+import { initBankBook, loadBankBook, linkReceipt, linkExpense } from './bankbook.js';
 import { guardedDelete, keepCopy, askReason } from './recycle.js';
 import { autoMonths } from './monthpick.js';
 autoMonths();   // 3.47: month fields as drop-downs
@@ -384,6 +384,7 @@ function wireOnce() {
   wireAgreementArchive();
   enableTableSort(document.querySelector('main') || document.body);
   initExpenses({ fb, uid: () => uid, me: () => me, canDo, busy, setMsg, saveBlob, errorText, units: () => units, lastBilled: () => lastBilled(),
+    linkBankExpense: (entryId, x) => linkExpense(entryId, x).catch((err) => console.warn('bank link', err)),   // 4.22.0
     reloadBilling: async () => { billing = await loadBilling(fb); return lastBilled(); } });
   initCorrespondence({ fb, uid: () => uid, me: () => me, canDo, busy, setMsg, saveBlob, errorText, units: () => units });
   initBillRuns({ fb, uid: () => uid, me: () => me, can: canDo, busy, setMsg, saveBlob, errorText, askApproval,
@@ -394,9 +395,10 @@ function wireOnce() {
   initDeposits({ fb, uid: () => uid, me: () => me, canDo, setMsg, errorText, saveBlob, askApproval, auditNow, uploadArchiveDoc });   // 4.19.0
   initReceiptCheck({ fb, uid: () => uid, me: () => me, canDo, errorText, askApproval, auditNow, cancelPayment: async (...a) => { await cancelPayment(...a); await refreshCore(); } });   // 4.21.0
   initBankBook({ fb, canDo, myName: () => me?.name || '', busy: (b, fn) => (b ? busy(b, fn) : fn()), errorText, saveBlob, openExpense: openExpenseById,
+    units: () => units, attachBill, societyName: () => site?.society?.name || '',   // 4.22.0
     recordReceiptFrom: receiptFromBank,
-    addExpenseFrom: (e) => prefillExpense({ date: e.date, amount: e.amount, payee: e.party || '', payMode: e.mode === 'Cheque' ? 'cheque' : e.mode === 'UPI' ? 'upi' : 'bank',
-      payRef: e.chequeNo ? `Chq ${e.chequeNo}` : e.ref || '', description: e.detail || '' }) });
+    addExpenseFrom: (e, hint) => prefillExpense({ date: e.date, amount: e.amount, payee: hint?.payee || e.party || '', payMode: e.mode === 'Cheque' ? 'cheque' : e.mode === 'UPI' ? 'upi' : 'bank',
+      payRef: e.chequeNo ? `Chq ${e.chequeNo}` : e.ref || '', description: e.detail || '', category: hint?.category || '', bankEntryId: e.id }) });
   wireWebsite();
   wireSettings();
 }
@@ -1611,15 +1613,17 @@ async function compareWithTally(file) {
 let lastPayments = [];
 /** 3.43: a bank credit not yet matched: the receipt form filled from it (choose the unit); linked when saved. */
 let bankFor = null;
-function receiptFromBank(e) {
+function receiptFromBank(e, unitId = '') {
   const f = $('#pay-form');
   if (!canDo('recordPayments')) return alert('Recording receipts needs the “Record payments” permission.');
   bankFor = e.id;
+  // 4.22.0: the unit suggested from the narration or from who paid before
+  if (unitId) { $('#pay-unit').value = unitId; $('#pay-unit').dispatchEvent(new Event('change')); }
   f.date.value = e.date; f.amount.value = e.amount;
   f.mode.value = ['NEFT', 'IMPS', 'UPI', 'Cheque'].includes(e.mode) ? e.mode : e.mode === 'RTGS' || e.mode === 'Transfer' ? 'NEFT' : f.mode.value;
   f.reference.value = e.chequeNo || e.ref || '';
   f.note.value = `Bank SMS ${ddmmyyyy(e.date)}${e.party ? `: ${e.party}` : ''}`.slice(0, 100);
-  setMsg(f, `Filled from the bank: ₹ ${fmt(e.amount)} on ${ddmmyyyy(e.date)}${e.party ? ` from ${esc(e.party)}` : ''}. Choose the unit and save; the receipt is then linked to this bank entry.`, true);
+  setMsg(f, `Filled from the bank: ₹ ${fmt(e.amount)} on ${ddmmyyyy(e.date)}${e.party ? ` from ${esc(e.party)}` : ''}. ${unitId ? 'Check the unit' : 'Choose the unit'} and save; the receipt is then linked to this bank entry.`, true);
   f.scrollIntoView({ behavior: 'smooth', block: 'start' });
   $('#pay-unit').focus();
 }

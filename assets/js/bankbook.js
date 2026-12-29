@@ -9,10 +9,11 @@ import { parseStatement, entryOf, statementKey, sameAs } from './stmtparse.js';
 import { loadPdfJs } from './library.js';
 import { listArchive, uploadArchiveDoc } from './archive.js';
 import { guardedDelete } from './recycle.js';
+import { monthSummary, summaryTotal, unitHints, paidByIndex, expenseHint, billsToAttach, fyOf } from './bankview.js';
 
 const $ = (s, r = document) => r.querySelector(s);
-let ctx = null;            // { fb, canDo, myName, busy, errorText, recordReceiptFrom, addExpenseFrom, openExpense, saveBlob }
-let entries = [], parsed = [], sources = { payments: [], claims: [], expenses: [] };
+let ctx = null;            // { fb, canDo, myName, busy, errorText, recordReceiptFrom, addExpenseFrom, openExpense, saveBlob, units, attachBill, societyName }
+let entries = [], parsed = [], sources = { payments: [], claims: [], expenses: [] }, paidBy = new Map();
 // 3.44.1: matching starts with the first receipt or expense kept in this app; earlier bank entries are kept for reference
 let matchFrom = '';
 const history = (e) => !e.match && e.date < matchFrom;
@@ -35,9 +36,16 @@ export function initBankBook(c) {
   $('#bank-acc').addEventListener('change', render);
   let ft = 0; $('#bank-find').addEventListener('input', () => { clearTimeout(ft); ft = setTimeout(render, 200); });
   $('#bank-linkall').addEventListener('click', (e) => linkAllStrong(e.currentTarget));
-  $('#bank-month').addEventListener('change', render);
+  $('#bank-month').addEventListener('change', () => { if ($('#bank-month').value) $('#bank-fy').value = ''; render(); });
+  // 4.22.0: a financial year, month by month
+  $('#bank-fy').addEventListener('change', () => { if ($('#bank-fy').value) $('#bank-month').value = ''; render(); });
+  $('#bank-months').addEventListener('click', (e) => { const r = e.target.closest('[data-bank-pick]'); if (r) { $('#bank-month').value = r.dataset.bankPick; $('#bank-fy').value = ''; render(); $('.bank-table').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+  $('#bank-months-csv').addEventListener('click', monthsCsv);
+  $('#bank-months-print').addEventListener('click', monthsPrint);
+  $('#bank-bills').addEventListener('change', (e) => { const i = e.target.closest('[data-bank-attach]'); if (i && i.files.length) attachBill(i.dataset.bankAttach, [...i.files], i).catch((err) => msg(ctx.errorText(err))); });
+  $('#bank-bills').addEventListener('click', (e) => { const b = e.target.closest('[data-bank-open]'); if (b) ctx.openExpense(b.dataset.bankOpen); });
   $('#bank-show').addEventListener('change', render);
-  $('#bank-all').addEventListener('click', () => { $('#bank-month').value = ''; render(); });
+  $('#bank-all').addEventListener('click', () => { $('#bank-month').value = ''; $('#bank-fy').value = ''; render(); });
   $('#bank-rows').addEventListener('click', onRowClick);
   $('#bank-csv').addEventListener('click', csv);
   $('#bank-box').addEventListener('toggle', () => { if ($('#bank-box').open && !entries.length) loadBankBook().catch((err) => msg(ctx.errorText(err))); });
@@ -62,6 +70,9 @@ export async function loadBankBook() {
     get(F.collection(db, 'paymentClaims')),
     get(F.collection(db, 'expenses'))]);
   sources = { payments, claims, expenses };
+  paidBy = paidByIndex(entries, payments, claims);
+  const fys = [...new Set(entries.map((e) => fyOf(e.date)))].sort().reverse(), cur = $('#bank-fy').value;
+  $('#bank-fy').innerHTML = `<option value="">All years</option>${fys.map((y) => `<option value="${y}"${y === cur ? ' selected' : ''}>FY ${y}</option>`).join('')}`;
   const firsts = [...payments.filter((p) => p.status !== 'cancelled').map((p) => p.date), ...claims.map((c) => c.date), ...expenses.map((x) => x.paidOn || x.date)].filter(Boolean).sort();
   matchFrom = firsts.length ? new Date(Date.parse(`${firsts[0]}T00:00:00Z`) - 10 * 86400000).toISOString().slice(0, 10) : todayIST();
   const open = openCount();
@@ -274,10 +285,10 @@ function accountsOf() {
   return m;
 }
 function shown() {
-  const month = $('#bank-month').value, show = $('#bank-show').value, acc = $('#bank-acc').value;
+  const month = $('#bank-month').value, show = $('#bank-show').value, acc = $('#bank-acc').value, fy = $('#bank-fy').value;
   const q = $('#bank-find').value.trim().toLowerCase(), qn = Number(q.replace(/[,₹\s]/g, ''));
   const hit = (e) => !q || [e.party, e.detail, e.chequeNo, e.ref, e.tranId, e.match?.label].some((v) => String(v || '').toLowerCase().includes(q)) || (qn > 0 && Math.abs(e.amount - qn) < 0.01);
-  return withBalanceCheck(entries).filter((e) => (q || !month || e.date.slice(0, 7) === month) && (!acc || accTail(e.account) === acc) && (show !== 'open' || (!e.match && !history(e))) && hit(e));
+  return withBalanceCheck(entries).filter((e) => (q || !month || e.date.slice(0, 7) === month) && (q || !fy || fyOf(e.date) === fy) && (!acc || accTail(e.account) === acc) && (show !== 'open' || (!e.match && !history(e))) && hit(e));
 }
 
 function render() {
@@ -303,7 +314,12 @@ function render() {
       m = `<span class="muted small">Before this app’s records</span>${can ? ` <button class="link-btn" type="button" data-bank-other="${esc(e.id)}" title="Add a note">Note…</button>` : ''}`;
     } else {
       const cands = candidatesFor(e, sources, takenSet(e.id)).slice(0, 4);
+      // 4.22.0: no receipt yet: which unit it is likely from; for a debit, what it was likely for
+      const hints = can && e.type === 'credit' && !cands.length && ctx.units ? unitHints(e, { units: ctx.units(), paidBy }) : [];
+      const xh = can && e.type === 'debit' && !cands.length ? expenseHint(e, entries, sources.expenses) : null;
       m = `${cands.map((c, i) => `<div class="bank-cand">${c.strong ? '<b title="Cheque / reference number agrees">✓</b> ' : ''}${esc(c.label)}${can ? ` <button class="btn btn-small" type="button" data-bank-link="${esc(e.id)}" data-i="${i}">Link</button>` : ''}</div>`).join('')}
+        ${hints.map((h) => `<div class="bank-cand">${h.strong ? '<b title="Paid from this name before">✓</b> ' : ''}<button class="btn btn-small btn-primary" type="button" data-bank-receipt="${esc(e.id)}" data-unit="${esc(h.unitId)}">Receipt for ${esc(unitName(h.unitId))}</button> <span class="muted small">${esc(h.why)}</span></div>`).join('')}
+        ${xh ? `<div class="bank-cand"><button class="btn btn-small btn-primary" type="button" data-bank-expense="${esc(e.id)}" data-hint="1">Expense: ${esc(xh.category)}</button> <span class="muted small">to ${esc(xh.payee)}, like ${esc(xh.from)}</span></div>` : ''}
         ${can ? `<div class="bank-acts">${e.type === 'credit' ? `<button class="btn btn-small" type="button" data-bank-receipt="${esc(e.id)}" title="Make a receipt for this credit (choose the unit)">Receipt…</button>` : `<button class="btn btn-small" type="button" data-bank-expense="${esc(e.id)}" title="Enter this debit as an expense">Expense…</button>`}
           <button class="btn btn-small" type="button" data-bank-other="${esc(e.id)}" title="Bank charges, interest, transfer… (a note)">Other…</button>${ctx.canDo('committee') ? `<button class="link-btn" type="button" data-bank-del="${esc(e.id)}" title="Added by mistake">Remove</button>` : ''}</div>` : '<span class="muted">Not matched yet</span>'}`;
     }
@@ -313,6 +329,73 @@ function render() {
       <td class="num">${e.type === 'debit' ? fmt(e.amount) : ''}</td><td class="num">${e.type === 'credit' ? fmt(e.amount) : ''}</td>
       <td class="num">${e.balance != null ? fmt(e.balance) : ''}</td><td class="bank-match">${m}</td></tr>`;
   }).join('') || '<tr><td colspan="7" class="muted">No entries for this month.</td></tr>';
+  renderMonths();
+  renderBills();
+}
+
+const unitName = (id) => ctx.units?.().find((u) => u.id === id)?.unit || id;
+
+/* ---------- 4.22.0: month by month, and the bills to attach ---------- */
+let monthRows = [], monthTitle = '';
+function renderMonths() {
+  const acc = $('#bank-acc').value, fy = $('#bank-fy').value, accs = accountsOf();
+  const one = acc || (accs.size === 1 ? [...accs.keys()][0] : '');
+  const list = withBalanceCheck(entries.filter((e) => !acc || accTail(e.account) === acc));
+  const noBill = new Set(billsToAttach(entries, sources.expenses).map((x) => x.entry.id));
+  const all = monthSummary(list, { isOpen: (e) => !e.match && !history(e), noBill: (e) => noBill.has(e.id), balances: Boolean(one) });
+  monthRows = fy ? all.filter((s) => fyOf(`${s.month}-01`) === fy) : all;
+  monthTitle = `${fy ? `FY ${fy}` : 'All years'}${one ? ` · A/c …${one}` : ''}`;
+  $('#bank-months-title').textContent = monthTitle;
+  if (!monthRows.length) { $('#bank-months').innerHTML = '<p class="muted">No bank entries yet.</p>'; return; }
+  const t = summaryTotal(monthRows), cur = $('#bank-month').value;
+  const bal = (v) => (v == null ? '' : fmt(v));
+  $('#bank-months').innerHTML = `<div class="table-scroll"><table class="reg-table bank-months"><thead><tr><th>Month</th><th class="num">Opening (₹)</th><th class="num">Money in (₹)</th><th class="num">Money out (₹)</th><th class="num">Closing (₹)</th><th class="num">Not matched</th><th class="num">Bills to attach</th></tr></thead><tbody>
+    ${[...monthRows].reverse().map((s) => `<tr class="${s.month === cur ? 'bank-cur' : ''}"><td><button class="link-btn" type="button" data-bank-pick="${s.month}">${new Date(`${s.month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</button></td>
+      <td class="num">${bal(s.opening)}</td><td class="num">${fmt(s.in)}<span class="sub">${s.inN}</span></td><td class="num">${fmt(s.out)}<span class="sub">${s.outN}</span></td><td class="num">${bal(s.closing)}</td>
+      <td class="num">${s.open ? `<strong>${s.open}</strong>` : '✓'}</td><td class="num">${s.noBill || ''}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><th>${esc(fy ? `FY ${fy}` : 'Total')}</th><th class="num">${bal(t.opening)}</th><th class="num">${fmt(t.in)}</th><th class="num">${fmt(t.out)}</th><th class="num">${bal(t.closing)}</th><th class="num">${t.open || '✓'}</th><th class="num">${t.noBill || ''}</th></tr></tfoot></table></div>
+    ${one ? '' : '<p class="small-note">Choose the account to see the opening and closing balances.</p>'}`;
+}
+function monthsCsv() {
+  const head = ['Month', 'Opening', 'Credits', 'Money in', 'Debits', 'Money out', 'Closing', 'Not matched', 'Bills to attach'];
+  const rows = monthRows.map((s) => [s.month, s.opening ?? '', s.inN, s.in, s.outN, s.out, s.closing ?? '', s.open, s.noBill]);
+  const text = [[`Bank book month by month: ${monthTitle}`], head, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  ctx.saveBlob(new Blob(['\ufeff' + text], { type: 'text/csv' }), `bank-book-months-${$('#bank-fy').value || 'all'}.csv`).catch((err) => msg(ctx.errorText(err)));
+}
+function monthsPrint() {
+  const w = window.open('', '_blank');
+  if (!w) return alert('Allow pop-ups for this site to print.');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bank book month by month – ${esc(monthTitle)}</title>
+    <style>body{font:13px/1.4 system-ui,sans-serif;margin:16mm}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px}td.num,th.num{text-align:right}.sub{display:block;font-size:11px;color:#555}button{all:unset}</style></head>
+    <body><h2>${esc(ctx.societyName?.() || '')}</h2><h3>Bank book month by month: ${esc(monthTitle)}</h3>${$('#bank-months').innerHTML}<p style="color:#555">From the bank’s statements and SMS kept in the Society’s Bank book. Printed ${new Date().toLocaleString('en-IN')}.</p></body></html>`);
+  w.document.close(); w.focus(); w.print();
+}
+
+function renderBills() {
+  const list = billsToAttach(entries, sources.expenses), can = ctx.canDo('bankBook') || ctx.canDo('approveExpenses');
+  $('#bank-bills-box').hidden = !list.length;
+  $('#bank-bills-count').textContent = list.length ? String(list.length) : '';
+  $('#bank-bills').innerHTML = `<div class="table-scroll"><table class="reg-table"><thead><tr><th>Paid on</th><th>To</th><th>Head</th><th class="num">Amount (₹)</th><th>Voucher</th><th></th></tr></thead><tbody>
+    ${list.map(({ entry: e, expense: x }) => `<tr><td>${ddmmyyyy(e.date)}</td><td>${esc(x.payee || e.party || '')}<span class="sub">${esc(e.chequeNo ? `Chq ${e.chequeNo}` : e.ref || '')}</span></td><td>${esc(x.category || '')}</td>
+      <td class="num">${fmt(x.amount)}</td><td>${esc(x.voucherNo || (x.status === 'submitted' ? 'waiting for approval' : ''))}</td>
+      <td>${can ? `<label class="btn btn-small file-btn">Attach the bill…<input type="file" data-bank-attach="${esc(x.id)}" accept="image/*,application/pdf" multiple hidden></label>` : ''} <button class="link-btn" type="button" data-bank-open="${esc(x.id)}">Open</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+async function attachBill(expenseId, files, input) {
+  const x = sources.expenses.find((y) => y.id === expenseId);
+  msg(`Saving the bill for ${x?.payee || ''}…`, true);
+  const added = await ctx.attachBill(expenseId, files);
+  if (x) x.files = [...(x.files || []), ...added];
+  input.value = '';
+  msg(`Bill attached to ${x?.voucherNo || 'the expense'} (${x?.payee || ''}).`, true);
+  render();
+}
+
+/** 4.22.0: after an expense made from a bank debit (Expense…), link them. */
+export async function linkExpense(entryId, x) {
+  const e = entries.find((y) => y.id === entryId);
+  if (!e || e.match || Math.abs((Number(x.amount) || 0) - e.amount) >= 1) return;
+  sources.expenses.push(x);
+  await setMatch(entryId, { kind: 'expense', id: x.id, label: `${x.voucherNo || 'Expense'} · ${x.payee} · ${x.category} · ${ddmmyyyy(x.date)}`.slice(0, 200) }, null);
 }
 
 async function setMatch(id, match, btn) {
@@ -347,9 +430,10 @@ async function onRowClick(ev) {
     const note = prompt(`What is this ${e.type} of ₹ ${fmt(e.amount)}? (e.g. bank charges, interest from the bank, transfer to the FD account, opening balance)`, e.type === 'debit' ? 'Bank charges' : 'Interest from the bank');
     if (note && note.trim()) await setMatch(e.id, { kind: 'other', id: '', label: note.trim().slice(0, 200) }, b);
   } else if (d.bankReceipt) {
-    ctx.recordReceiptFrom(entries.find((x) => x.id === d.bankReceipt));
+    ctx.recordReceiptFrom(entries.find((x) => x.id === d.bankReceipt), d.unit || '');
   } else if (d.bankExpense) {
-    ctx.addExpenseFrom(entries.find((x) => x.id === d.bankExpense));
+    const e = entries.find((x) => x.id === d.bankExpense);
+    ctx.addExpenseFrom(e, expenseHint(e, entries, sources.expenses));
   } else if (d.bankOpen) {
     ctx.openExpense(d.bankOpen);
   } else if (d.bankDel) {

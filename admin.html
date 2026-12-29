@@ -357,6 +357,7 @@
           <label class="btn btn-small file-btn">Import a bank statement (PDF)…<input type="file" id="bank-pdf" accept="application/pdf,.pdf" hidden></label></div></div>
         <div id="bank-preview"></div>
         <div class="filter-row mt">
+          <label>Year<select id="bank-fy"><option value="">All years</option></select></label>
           <label>Month<input type="month" id="bank-month" data-empty="All months"></label>
           <label id="bank-acc-l" hidden>Account<select id="bank-acc"></select></label>
           <label>Show<select id="bank-show"><option value="">All</option><option value="open">Not matched yet</option></select></label>
@@ -366,6 +367,14 @@
           <button class="btn btn-small" type="button" id="bank-linkall" hidden>Link all ✓</button>
         </div>
         <p class="small-note" id="bank-summary"></p>
+        <details class="mt-sm" id="bank-months-box" open><summary><strong>Month by month</strong> <span class="muted small" id="bank-months-title"></span></summary>
+          <div id="bank-months"></div>
+          <div class="form-actions"><button class="btn btn-small" type="button" id="bank-months-print">Print</button><button class="btn btn-small" type="button" id="bank-months-csv">Download CSV</button></div>
+        </details>
+        <details class="mt-sm" id="bank-bills-box" hidden><summary><strong>Bills to attach</strong> <span class="pcl-count" id="bank-bills-count"></span></summary>
+          <p class="small-note">Payments from the bank recorded as expenses whose bill (photo or PDF) is not attached yet. Attach it here; it goes with the expense’s voucher.</p>
+          <div id="bank-bills"></div>
+        </details>
         <div class="table-scroll"><table class="bank-table">
           <thead><tr><th>Date</th><th>Particulars</th><th>Chq / ref.</th><th class="num">Debit (₹)</th><th class="num">Credit (₹)</th><th class="num">Balance (₹)</th><th>Matched to</th></tr></thead>
           <tbody id="bank-rows"></tbody>
@@ -1711,6 +1720,7 @@
             <span class="muted small-note">Photo of the bill (the phone camera is fine) or a PDF. Up to 10 files.</span>
             <ul class="exp-files" id="exp-files"></ul>
             <p class="muted small-note" id="exp-files-note"></p>
+            <label class="check" id="exp-bill-later" hidden><input type="checkbox"> The bill will be attached later (paid from the bank: it is listed in Payments → Bank book → Bills to attach)</label>
           </div>
           <p class="form-msg wide-all" role="alert"></p>
           <div class="form-actions wide-all">
@@ -2410,7 +2420,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 4.21.0</p>
+    <p class="muted mt" id="version-note">Software version 4.22.0</p>
     <!-- 4.2.1: confirmation and the reason, before any approval -->
     <dialog id="sc-dialog" aria-labelledby="sc-title" class="wide-dialog">
       <h2 id="sc-title">Cash withdrawal</h2>
